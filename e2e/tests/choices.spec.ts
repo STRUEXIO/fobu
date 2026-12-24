@@ -36,6 +36,9 @@ test("Optionen im Editor: sichtbar entfernen, mit Tastatur, Ziehen und A–Z sor
   await expect.poll(values).toEqual(["Kooperation", "Spende", "Allgemeine Frage", "Sonstiges"]);
 
   // Ziehen am Griff
+  // Mouse coordinates must be inside the scrollable editor, above the source footer.
+  await list.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(list.getByRole("button", { name: /^Sonstiges verschieben/ })).toBeInViewport({ ratio: 1 });
   const from = (await list.getByRole("button", { name: /^Sonstiges verschieben/ }).boundingBox())!;
   const to = (await list.getByRole("button", { name: /^Kooperation verschieben/ }).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
