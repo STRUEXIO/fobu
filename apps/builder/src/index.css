@@ -266,3 +266,18 @@ html[data-motion="none"] *::after {
 .fade-l.fade-r {
   mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
 }
+
+/* Reserve space for the source link without scrolling the editor toolbar. */
+@media screen {
+  body:has(> footer) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:has(> footer) > #root {
+    min-height: 0;
+  }
+}
+@media print {
+  body > footer { display: none; }
+}

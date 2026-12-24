@@ -52,6 +52,10 @@ describe("API-Schlüssel", () => {
     expect(res.total).toBe(1);
     expect(res.items[0]).toMatchObject({ answers: { nps: 3, wieder: "c_nein" }, display: { wieder: "Eher nicht" }, status: "confirmed" });
     expect((await withKey(key, `/v1/forms/${id}/submissions?since=gestern`)).status).toBe(400);
-    expect((await withKey(key, `/v1/forms/${id}/export.xlsx`)).status).toBe(200);
+    // Consume the stream before the test database closes.
+    const file = await withKey(key, `/v1/forms/${id}/export.xlsx`);
+    expect(file.status).toBe(200);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    expect(bytes.subarray(0, 2).toString()).toBe("PK");
   });
 });
