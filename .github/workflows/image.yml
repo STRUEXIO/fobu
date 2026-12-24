@@ -78,6 +78,11 @@ jobs:
           docker tag fobu-web:check "$IMAGE-web:$VERSION"
           trap 'docker compose down -v' EXIT
           docker compose up -d --wait --wait-timeout 120
+          test "$(curl -fsS http://127.0.0.1:8080/healthz)" = ok
+          for svc in api web; do
+            docker compose exec -T "$svc" sh -ec 'test "$(id -u)" != 0; tar -tzf /licenses/busybox-source.tar.gz >/dev/null'
+          done
+          NGINX_RESOLVER=127.0.0.11:53 API_UPSTREAM=fobucheck-api-1:3000 docker compose up -d --no-deps --wait --wait-timeout 60 web
           curl -fsS http://127.0.0.1:8080/api/health
           curl -fsS http://127.0.0.1:8080/fobu-source.tar.gz > /tmp/source.tar.gz
           tar tzf /tmp/source.tar.gz | LC_ALL=C sort | diff - SOURCE.txt

@@ -413,8 +413,10 @@ apps/renderer/tsconfig.json
 apps/renderer/vite.config.ts
 docker-compose.build.yml
 docker-compose.yml
+docker/busybox-source.tar.gz
 docker/nginx.conf
 docker/nginx.conf.template
+docker/web-start.sh
 docs/guide/README.md
 docs/header-de.png
 docs/header-en.png
