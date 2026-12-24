@@ -21,7 +21,16 @@ test.describe("Editor", () => {
     const add = page.getByPlaceholder("Frage eintippen oder / für Feldtypen").first();
     await add.click();
     await add.fill("/bewert");
+    // The previous saved indicator can still be visible before the debounce starts.
+    const formPath = "/api/v1/forms/" + new URL(page.url()).pathname.split("/").pop();
+    const saved = page.waitForResponse((response) =>
+      response.request().method() === "PUT" &&
+      new URL(response.url()).pathname === formPath &&
+      response.request().postData()?.includes('"rating"') === true,
+      { timeout: 10_000 },
+    );
     await page.getByRole("option", { name: /Bewertung/ }).first().click();
+    expect((await saved).ok()).toBe(true);
     await expect(page.getByText("Alle Änderungen gespeichert")).toBeVisible();
     await page.reload();
     await expect(page.getByText("Bewertung").first()).toBeVisible();
