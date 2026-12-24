@@ -275,6 +275,7 @@ html[data-motion="none"] *::after {
     grid-template-columns: minmax(0, 1fr);
   }
   body:has(> footer) > #root {
+    overflow: auto;
     min-height: 0;
   }
 }
