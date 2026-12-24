@@ -1,0 +1,110 @@
+/* Betrag und Bestellliste – nur im nachgeladenen Teil */
+.fb-amount-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.fb-amount-preset {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1.5px solid var(--fb-line);
+  border-radius: var(--fb-radius-sm);
+  background: var(--fb-surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fb-amount-preset:hover {
+  border-color: var(--fb-primary);
+}
+.fb-amount-preset:has(input:focus-visible) {
+  box-shadow: var(--fb-focus);
+}
+.fb-amount-preset.is-checked {
+  border-color: var(--fb-primary);
+  background: var(--fb-primary);
+  color: var(--fb-on-primary, #fff);
+}
+.fb-amount-custom {
+  max-width: 14rem;
+  margin-top: 0.6rem;
+}
+.fb-order-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.fb-order-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--fb-line);
+  border-radius: var(--fb-radius-sm);
+  background: var(--fb-surface);
+}
+.fb-order-item.is-active {
+  border-color: var(--fb-primary);
+}
+.fb-order-text {
+  display: grid;
+  min-width: 0;
+}
+.fb-order-label {
+  font-weight: 600;
+}
+.fb-order-desc {
+  color: var(--fb-muted);
+  font-size: 0.875rem;
+}
+.fb-order-price {
+  color: var(--fb-muted);
+  font-size: 0.9rem;
+}
+.fb-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.fb-stepper-btn {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1.5px solid var(--fb-line);
+  border-radius: 50%;
+  background: var(--fb-surface);
+  color: var(--fb-text);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.fb-stepper-btn:hover:not(:disabled) {
+  border-color: var(--fb-primary);
+  color: var(--fb-primary);
+}
+.fb-stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fb-stepper-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--fb-focus);
+}
+.fb-stepper-input {
+  width: 3.25rem;
+  text-align: center;
+  padding-inline: 0.25rem;
+}
+.fb-order-total {
+  margin: 0.75rem 0 0;
+  text-align: right;
+}

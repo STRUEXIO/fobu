@@ -1,0 +1,1 @@
+ALTER TABLE "invitees" ADD COLUMN "scheduled_at" timestamp with time zone;

@@ -1,0 +1,33 @@
+name: fobu
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment: { POSTGRES_USER: fobu, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Run init-env.sh}", POSTGRES_DB: fobu }
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fobu -d fobu"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: { context: ., target: api }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql://fobu:${POSTGRES_PASSWORD:?Run init-env.sh}@postgres:5432/fobu
+      NODE_ENV: production
+      SESSION_SECRET: ${SESSION_SECRET:?Run init-env.sh}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run init-env.sh}
+      SEED_EXAMPLES: "false"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${FOBU_PORT:-8080}}
+    volumes: [uploads:/data]
+
+  web:
+    build: { context: ., target: web }
+    depends_on: { api: { condition: service_healthy } }
+    ports: ["127.0.0.1:${FOBU_PORT:-8080}:80"]
+
+volumes:
+  pgdata:
+  uploads:

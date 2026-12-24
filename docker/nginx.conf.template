@@ -1,0 +1,86 @@
+# Fobu Web: liefert die Formulare aus und leitet /api an die API weiter.
+# ${API_UPSTREAM} und ${NGINX_RESOLVER} setzt das nginx-Image beim Start (envsubst).
+
+map $http_x_forwarded_proto $fobu_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    # Container per Docker-DNS je Anfrage auflösen (neue IP nach Redeploy der API → kein 502).
+    resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+    set $fobu_api ${API_UPSTREAM};
+
+    client_max_body_size 110m;
+
+    # Sicherheits-Header. frame-ancestors * : Formulare dürfen eingebettet werden.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https:; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors *" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Dateien der Bibliothek (Logos, Bilder, PDFs): ohne Seiten-CSP, damit PDFs im Formular eingebettet
+    # angezeigt werden können – auch wenn das Formular selbst auf einer fremden Seite eingebettet ist.
+    # Für SVG setzt die API eine eigene, strikte CSP.
+    location /api/v1/public/assets/ {
+        proxy_pass http://$fobu_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $fobu_proto;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location /api/ {
+        proxy_pass http://$fobu_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $fobu_proto;
+        proxy_request_buffering off;
+        proxy_read_timeout 120s;
+    }
+
+    # Gehashte Assets: ein Jahr cachen.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Editor (eigene SPA unter /app/). Nicht einbettbar.
+    # media-src blob: – Vorschaubild aus einem Video entsteht beim Hochladen aus der lokalen Datei;
+    # worker-src – pdf.js rendert die erste PDF-Seite im Worker.
+    location /app/ {
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "same-origin" always;
+        try_files $uri /app/index.html;
+    }
+    location /app/assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Alle Seiten (/f/…, /demo/…, /preview) sind die Single-Page-App.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https:; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors *" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        try_files $uri /index.html;
+    }
+}

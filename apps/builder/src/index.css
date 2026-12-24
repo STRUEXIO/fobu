@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+/*
+ * Fobu-Editor: Der Schreibtisch ist kühl-grau, das Formular liegt als weißes Blatt darauf.
+ * Eine Akzentfarbe (Fobu-Grün) für Auswahl, Fokus und Primäraktionen – sonst ruhig.
+ */
+@theme {
+  --color-desk: #eceef2;
+  --color-paper: #ffffff;
+  --color-ink: #15171d;
+  --color-ink-soft: #3d424d;
+  --color-mute: #5d6370;
+  --color-line: #dde0e6;
+  --color-line-strong: #c4c8d0;
+  --color-fobu: #0b7a75;
+  --color-fobu-deep: #075e5a;
+  --color-fobu-tint: #e3f2f1;
+  --color-warn: #a15c00;
+  --color-warn-tint: #fdf3e2;
+  --color-danger: #b42318;
+  --color-danger-tint: #fdecea;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 10px;
+  --shadow-paper: 0 1px 0 rgba(21, 23, 29, 0.04), 0 10px 30px -18px rgba(21, 23, 29, 0.35);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-desk text-ink antialiased;
+    font-size: 15px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-fobu);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+}
+
+/* Tailwind v4: eigene Bausteine als @utility, damit @apply sie kennt. */
+@utility btn {
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 h-9 text-sm font-semibold transition-colors disabled:opacity-50;
+  }
+@utility btn-primary {
+    @apply btn bg-fobu text-white hover:bg-fobu-deep;
+  }
+@utility btn-ghost {
+    @apply btn text-ink-soft hover:bg-black/5;
+  }
+@utility btn-outline {
+    @apply btn border border-line-strong bg-paper text-ink hover:border-ink-soft;
+  }
+@utility icon-btn {
+    @apply inline-grid place-items-center size-8 rounded-md text-mute hover:bg-black/5 hover:text-ink disabled:opacity-40;
+  }
+@utility input {
+    @apply w-full h-9 rounded-md border border-line-strong bg-paper px-2.5 text-sm text-ink placeholder:text-mute/70 focus:border-fobu focus:outline-none focus:ring-2 focus:ring-fobu/25;
+  }
+@utility label {
+    @apply block text-xs font-semibold text-ink-soft mb-1;
+  }
+  /* Unsichtbare Eingabe direkt im „Papier“: sieht aus wie Text, verhält sich wie ein Feld. */
+@utility ghost-input {
+  /* Mindestens 24 px hoch: Zielgröße nach WCAG 2.2 (2.5.8) */
+  @apply w-full min-h-6 bg-transparent outline-none placeholder:text-mute/60 rounded-sm;
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 2px 0 0 var(--color-fobu);
+  }
+}
+
+/* Auswertung drucken / als PDF speichern */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    background: #fff !important;
+  }
+  .print\:hidden,
+  header button,
+  header a {
+    display: none !important;
+  }
+  .overflow-y-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+  }
+  .h-full {
+    height: auto !important;
+  }
+  section {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #ddd;
+  }
+}
+
+/* Einzelne Antwort drucken: nur die Detailansicht */
+@media print {
+  #root.fobu-print-hide {
+    display: none !important;
+  }
+  .fobu-print-root {
+    position: static !important;
+    display: block !important;
+    background: none !important;
+  }
+  .fobu-print-root aside {
+    max-width: none !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+  .fobu-print-root .overflow-y-auto {
+    overflow: visible !important;
+  }
+}
+
+/* ===== Darstellung (Mein Konto → Darstellung): Farbschema, Stil, Bewegung ===== */
+
+/* Dunkel */
+html[data-scheme="dark"] {
+  --color-desk: #0e1014;
+  --color-paper: #181b22;
+  --color-ink: #e8eaef;
+  --color-ink-soft: #c4c8d2;
+  --color-mute: #9ba2b0;
+  --color-line: #2a2f3a;
+  --color-line-strong: #3b4250;
+  --color-fobu: #2bb3ac;
+  --color-fobu-deep: #7fdcd6;
+  --color-fobu-tint: color-mix(in srgb, var(--color-fobu) 18%, var(--color-paper));
+  --color-warn: #f0b45a;
+  --color-warn-tint: #33260f;
+  --color-danger: #f3897f;
+  --color-danger-tint: #3a1714;
+  --shadow-paper: 0 1px 0 rgba(0, 0, 0, 0.4), 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+}
+html[data-scheme="dark"] :is(.bg-black\/5, .hover\:bg-black\/5:hover) {
+  background-color: rgb(255 255 255 / 7%);
+}
+html[data-scheme="dark"] .bg-ink\/30 {
+  background-color: rgb(0 0 0 / 55%);
+}
+html[data-scheme="dark"] .text-white {
+  color: #0b1110;
+}
+
+/* Modern: weichere Flächen, mehr Rundung, Glas-Kopfzeilen, Verlauf auf Primärknöpfen */
+html[data-ui="modern"] {
+  --radius-card: 16px;
+  --shadow-paper: 0 1px 2px rgba(21, 23, 29, 0.05), 0 18px 44px -26px rgba(21, 23, 29, 0.45);
+}
+html[data-ui="modern"] body {
+  background: radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--color-fobu) 9%, transparent), transparent 60%), var(--color-desk);
+  background-attachment: fixed;
+}
+html[data-ui="modern"] header.border-b {
+  background: color-mix(in srgb, var(--color-paper) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+html[data-ui="modern"] :is(.btn, .input) {
+  border-radius: 0.8rem;
+}
+html[data-ui="modern"] .bg-fobu:not(.size-7) {
+  background-image: linear-gradient(135deg, var(--color-fobu), color-mix(in srgb, var(--color-fobu) 70%, #6d28d9));
+}
+
+/* Bewegung: aus */
+html[data-motion="none"] *,
+html[data-motion="none"] *::before,
+html[data-motion="none"] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+/* Bewegung: dezent / lebendig */
+@media (prefers-reduced-motion: no-preference) {
+  html:is([data-motion="subtle"], [data-motion="lively"]) [role="dialog"] {
+    animation: ui-pop 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  html:is([data-motion="subtle"], [data-motion="lively"]) :is(.btn, .icon-btn):active {
+    transform: scale(0.97);
+  }
+  html[data-motion="lively"] main {
+    animation: ui-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  html[data-motion="lively"] main ul > li {
+    animation: ui-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  html[data-motion="lively"] main ul > li:nth-child(2) { animation-delay: 0.03s; }
+  html[data-motion="lively"] main ul > li:nth-child(3) { animation-delay: 0.06s; }
+  html[data-motion="lively"] main ul > li:nth-child(4) { animation-delay: 0.09s; }
+  html[data-motion="lively"] main ul > li:nth-child(5) { animation-delay: 0.12s; }
+  html[data-motion="lively"] main ul > li:nth-child(n + 6) { animation-delay: 0.15s; }
+  html[data-motion="lively"] main ul > li.group:hover {
+    transform: translateY(-3px);
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
+  }
+  html[data-motion="lively"] [role="dialog"] {
+    animation: ui-pop 0.32s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+}
+@keyframes ui-pop {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+}
+@keyframes ui-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+/* Text-Editor (TipTap) im Formular-Editor */
+.fb-rte-content p {
+  margin: 0;
+}
+.fb-rte-content p + p,
+.fb-rte-content p + ul,
+.fb-rte-content p + ol,
+.fb-rte-content ul + p,
+.fb-rte-content ol + p {
+  margin-top: 0.6em;
+}
+.fb-rte-content ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.fb-rte-content ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.fb-rte-content a {
+  color: var(--color-fobu);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.fb-rte-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in srgb, var(--color-mute) 60%, transparent);
+}
+.fb-rte-content:focus-visible {
+  outline: none;
+}
+
+/* Waagrecht scrollende Leisten: Kante weich ausblenden, solange dort noch etwas liegt. */
+.fade-r {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+.fade-l {
+  mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+}
+.fade-l.fade-r {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@fobu/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@fobu/examples": "workspace:*",
+    "@playwright/test": "1.56.0",
+    "@types/node": "^22.0.0",
+    "axe-core": "4.10.3"
+  }
+}

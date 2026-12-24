@@ -1,0 +1,102 @@
+.fb-slots {
+  display: grid;
+  gap: 0.85rem;
+}
+.fb-slot-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.fb-slot-day {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 4.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1.5px solid var(--fb-line-strong);
+  border-radius: var(--fb-radius-sm);
+  background: var(--fb-surface);
+  color: var(--fb-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.fb-slot-day:hover {
+  border-color: var(--fb-primary);
+}
+.fb-slot-day.is-active {
+  border-color: var(--fb-primary);
+  background: var(--fb-primary-soft);
+}
+.fb-slot-day.is-full {
+  opacity: 0.6;
+}
+.fb-slot-day-name {
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+.fb-slot-day-free {
+  font-size: 0.75rem;
+  color: var(--fb-muted);
+}
+.fb-slot-dot {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--fb-primary);
+}
+.fb-slot-times {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fb-slot-legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 650;
+}
+.fb-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.45rem;
+}
+.fb-slot {
+  display: grid;
+  gap: 0.1rem;
+  justify-items: center;
+  padding: 0.55rem 0.5rem;
+  border: 1.5px solid var(--fb-line-strong);
+  border-radius: var(--fb-radius-sm);
+  background: var(--fb-surface);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.fb-slot:hover:not(.is-disabled) {
+  border-color: var(--fb-primary);
+}
+.fb-slot:has(input:focus-visible) {
+  outline: 2px solid var(--fb-primary);
+  outline-offset: 2px;
+}
+.fb-slot.is-checked {
+  border-color: var(--fb-primary);
+  background: var(--fb-primary);
+  color: var(--fb-on-primary);
+}
+.fb-slot.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.fb-slot-time {
+  font-weight: 650;
+}
+.fb-slot-badge {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}

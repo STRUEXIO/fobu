@@ -1,0 +1,1 @@
+ALTER TABLE "forms" ADD COLUMN "report_sent_at" timestamp with time zone;

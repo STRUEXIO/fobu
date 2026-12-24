@@ -1,0 +1,30 @@
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+.git
+.forgejo
+*.log
+.env
+.env.*
+
+# Keep local credentials, audit artifacts and working copies out of image builds.
+**/.git
+**/.env
+**/.env.*
+**/secrets
+output
+tmp
+.pnpm-store
+.codex
+.agents
+**/*.log
+# Portainer runtime configuration is never a build input.
+stack.env
+
+**/test-results/
+**/playwright-report/
+**/playwright-artifacts/
+.pnpm-store/
+
+!.env.example

@@ -1,0 +1,20 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "e2e"
+minimumReleaseAgeExclude:
+  - vite@8.3.7
+# Nur diese Pakete dürfen Install-Skripte ausführen (pnpm ≥ 11).
+allowBuilds:
+  esbuild: true
+
+# Reviewed transitive security fixes; covered by application regression tests.
+overrides:
+  "uuid@>=7 <11.1.1": "11.1.1"
+  "esbuild@<0.25.0": "0.25.12"
+  "ws@>=8 <8.23.1": "8.23.1"
+  "unzipper@<0.12.5": "0.12.5"
+  "semver@<6.3.2": "6.3.2"
+  "parse5@<8.1.1": "8.1.1"
+  "css-what@<8.1.0": "8.1.0"
+  "domutils@<4.1.0": "4.1.0"

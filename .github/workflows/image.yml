@@ -1,0 +1,119 @@
+name: Public container image
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fobu-public-images
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/struexio/fobu
+
+jobs:
+  source:
+    if: vars.FOBU_RELEASE_ENABLED == 'true' && github.server_url == 'https://github.com' && github.repository == 'STRUEXIO/fobu' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.version.outputs.revision }}
+      version: ${{ steps.version.outputs.version }}
+      newest: ${{ steps.version.outputs.newest }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(git tag --list --sort=-v:refname | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sed -n '1p')
+          tag="$latest"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          revision=$(git rev-parse "refs/tags/$tag^{commit}")
+          git merge-base --is-ancestor "$revision" origin/main
+          test "$(git show "$revision:package.json" | jq -r .version)" = "${tag#v}"
+          git checkout --detach "$revision"
+          sh init-env.sh
+          docker compose config --format json | jq -e --arg api "$IMAGE-api:${tag#v}" --arg web "$IMAGE-web:${tag#v}" '.services | .api.image==$api and .web.image==$web and (.api|has("build")|not) and (.web|has("build")|not)'
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "newest=${latest#v}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: source
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ needs.source.outputs.revision }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - name: Verify the exact runtime before pushing
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for service in api web; do
+            docker build --target "$service" --label org.opencontainers.image.source=https://github.com/STRUEXIO/fobu --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --platform "linux/$ARCH" --build-arg "APP_VERSION=$VERSION" -t "fobu-$service:check" .
+            python3 tools/runtime.py "$service" "$ARCH"
+          done
+          sh init-env.sh
+          export COMPOSE_PROJECT_NAME=fobucheck
+          docker tag fobu-api:check "$IMAGE-api:$VERSION"
+          docker tag fobu-web:check "$IMAGE-web:$VERSION"
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8080/api/health
+          curl -fsS http://127.0.0.1:8080/fobu-source.tar.gz > /tmp/source.tar.gz
+          tar tzf /tmp/source.tar.gz | LC_ALL=C sort | diff - SOURCE.txt
+      - name: Build from the public release and push by architecture
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.source.outputs.version }}
+          REVISION: ${{ needs.source.outputs.revision }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in api web; do
+            docker tag "fobu-$service:check" "$IMAGE-$service:sha-$REVISION-$ARCH"
+            docker push "$IMAGE-$service:sha-$REVISION-$ARCH"
+          done
+
+  publish:
+    needs: [source, build]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Publish both platforms together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.source.outputs.version }}
+          NEWEST: ${{ needs.source.outputs.newest }}
+          REVISION: ${{ needs.source.outputs.revision }}
+        run: |
+          set -eu
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in api web; do
+            base="$IMAGE-$service"
+            tags=(-t "$base:$VERSION" -t "$base:v$VERSION")
+            if [[ "$VERSION" == "$NEWEST" ]]; then tags+=(-t "$base:latest"); fi
+            docker buildx imagetools create "${tags[@]}" "$base:sha-$REVISION-amd64" "$base:sha-$REVISION-arm64"
+            docker buildx imagetools inspect "$base:$VERSION"
+          done

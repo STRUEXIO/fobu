@@ -1,0 +1,100 @@
+/* Adresse und Zeitraum – nur im nachgeladenen Teil */
+.fb-address {
+  display: grid;
+  gap: 0.25rem;
+}
+.fb-sublabel {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--fb-muted);
+}
+.fb-address > .fb-sublabel:first-child {
+  margin-top: 0;
+}
+.fb-address-row {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 8rem) 1fr;
+  gap: 0.6rem;
+}
+.fb-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem 0.75rem;
+}
+.fb-range > div {
+  flex: 1 1 10rem;
+  max-width: 14rem;
+}
+.fb-range .fb-sublabel {
+  margin-top: 0;
+}
+.fb-range-sep {
+  padding-bottom: 0.7rem;
+  color: var(--fb-muted);
+}
+.fb-range-days {
+  flex-basis: 100%;
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--fb-muted);
+  font-size: 0.9rem;
+}
+@media (max-width: 30rem) {
+  .fb-range-sep {
+    display: none;
+  }
+}
+/* SEPA-Mandat */
+.fb-iban {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.fb-iban-state {
+  margin: 0.15rem 0 0;
+  min-height: 1.2em;
+  font-size: 0.85rem;
+  color: var(--fb-muted);
+}
+.fb-iban-state.is-ok {
+  color: #15803d;
+}
+.fb-iban-state.is-bad {
+  color: var(--fb-danger);
+}
+.fb-mandate {
+  margin: 0.75rem 0 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--fb-line);
+  border-radius: var(--fb-radius-sm);
+  background: color-mix(in srgb, var(--fb-primary-soft) 40%, var(--fb-surface));
+  font-size: 0.9rem;
+}
+.fb-mandate p {
+  margin: 0.4rem 0 0;
+}
+.fb-mandate-title {
+  margin: 0 !important;
+  font-weight: 650;
+}
+.fb-mandate dl {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.4rem 0 0;
+}
+.fb-mandate dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+.fb-mandate dt {
+  color: var(--fb-muted);
+}
+.fb-mandate dt::after {
+  content: ":";
+}
+.fb-mandate dd {
+  margin: 0;
+  font-weight: 600;
+}

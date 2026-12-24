@@ -1,0 +1,40 @@
+.fb-verify-box {
+  margin-top: 0.6rem;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.fb-verify-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--fb-muted);
+}
+.fb-verify-ok {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #15803d;
+}
+.fb-verify-error {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--fb-danger);
+}
+.fb-verify-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.fb-verify-code {
+  width: 9rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.25em;
+}
+.fb-verify-prior {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--fb-border, #d4d4d8);
+  border-radius: 8px;
+}

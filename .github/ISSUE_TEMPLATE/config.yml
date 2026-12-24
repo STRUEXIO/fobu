@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security
+    url: https://github.com/STRUEXIO/fobu/security/policy
+    about: Report vulnerabilities privately.
+  - name: Installation and backups
+    url: https://github.com/STRUEXIO/fobu/blob/main/docs/guide/README.md
+    about: Read the operating instructions first.
