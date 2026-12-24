@@ -12,7 +12,10 @@ Wähle **Ansehen** zum Lesen, **Antworten** zur Bearbeitung von Einsendungen, **
 
 Compose liest `.env` zum Ersetzen von Variablen. Nur einem Dienst zugeordnete Werte erreichen den jeweiligen Container. Hinterlege optionale Werte in `.env` oder Portainer und ergänze Einträge unter dem vorhandenen `services.api.environment`. Dieses Beispiel ist eine ergänzende Compose-Datei namens `mail.yml`. Verwende bei Updates dieselbe Dateikombination.
 
-```    environment
+```yaml
+services:
+  api:
+    environment:
       SMTP_HOST: "${SMTP_HOST:?Set SMTP_HOST}"
       SMTP_PORT: "${SMTP_PORT:-587}"
       SMTP_USER: "${SMTP_USER:-}"

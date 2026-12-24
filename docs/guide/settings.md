@@ -12,7 +12,10 @@ Use **Ansehen** for viewing, **Antworten** for handling responses, **Bearbeiten*
 
 Compose reads `.env` for substitution. Only variables mapped into a service reach that container. For optional settings, put the values in `.env` or Portainer and add entries under the existing `services.api.environment`. This example is a Compose override called `mail.yml`. Use the same file combination on later updates.
 
-```    environment
+```yaml
+services:
+  api:
+    environment:
       SMTP_HOST: "${SMTP_HOST:?Set SMTP_HOST}"
       SMTP_PORT: "${SMTP_PORT:-587}"
       SMTP_USER: "${SMTP_USER:-}"
