@@ -1,6 +1,6 @@
 ![FoBu – self-hosted forms, surveys and live quizzes](docs/header-en.png)
 
-[Deutsch](README.de.md) · [Installation](#run-locally) · [Operator guide](docs/guide/README.md) · [Security](SECURITY.md)
+[Deutsch](README.de.md) · [Installation](#run-locally) · [Handbook](docs/guide/README.md) · [Field types](docs/guide/fields.md) · [Security](SECURITY.md)
 
 Create a workshop registration, route participants to follow-up questions and export responses from your own server. FoBu includes a visual editor, a public form renderer and a PostgreSQL-backed API. The screenshots show the German interface with sample data.
 
