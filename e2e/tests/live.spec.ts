@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { login } from "./helpers";
 
 const H = { "x-fobu-request": "1" };
@@ -7,10 +7,21 @@ const shot = async (p: Page, n: string) => {
   if (SHOT) await p.screenshot({ path: `${SHOT}/${n}.png` });
 };
 
-async function phone(browser: Browser) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, locale: "de-DE" });
-  return ctx.newPage();
-}
+// Each audience member needs a separate identity. Release every context even on failure.
+const test = base.extend<{ phone: (browser: Browser) => Promise<Page> }>({
+  phone: async ({}, use) => {
+    const contexts: BrowserContext[] = [];
+    try {
+      await use(async (browser) => {
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, locale: "de-DE" });
+        contexts.push(ctx);
+        return ctx.newPage();
+      });
+    } finally {
+      await Promise.all(contexts.map((ctx) => ctx.close()));
+    }
+  },
+});
 
 async function createLive(page: Page, quiz: boolean) {
   const created = await (await page.request.post("/api/v1/forms", { data: { title: quiz ? "MINT-Quiz live" : "Workshop-Feedback live" }, headers: H })).json();
@@ -34,7 +45,7 @@ async function createLive(page: Page, quiz: boolean) {
   return created as { id: string; slug: string };
 }
 
-test("Live-Umfrage: Lobby, Antworten am Handy, Beamer zeigt Balken und Wortwolke, Pinnwand mit Freigabe", async ({ page, browser }) => {
+test("Live-Umfrage: Lobby, Antworten am Handy, Beamer zeigt Balken und Wortwolke, Pinnwand mit Freigabe", async ({ page, browser, phone }) => {
   await login(page);
   const f = await createLive(page, false);
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -116,7 +127,7 @@ test("Live-Umfrage: Lobby, Antworten am Handy, Beamer zeigt Balken und Wortwolke
   await expect(phones[0]!.getByText("Danke fürs Mitmachen!")).toBeVisible();
 });
 
-test("Live-Quiz: Spitzname, Countdown, Auflösung mit Rangliste, Siegertreppchen", async ({ page, browser }) => {
+test("Live-Quiz: Spitzname, Countdown, Auflösung mit Rangliste, Siegertreppchen", async ({ page, browser, phone }) => {
   await login(page);
   const f = await createLive(page, true);
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -158,7 +169,7 @@ test("Live-Quiz: Spitzname, Countdown, Auflösung mit Rangliste, Siegertreppchen
   await shot(phones[0]!, "phone-end");
 });
 
-test("Live-Umfrage mit vielen Themen: Zeitlimit, automatisch aufdecken, Siegertreppchen und Top 5", async ({ page, browser }) => {
+test("Live-Umfrage mit vielen Themen: Zeitlimit, automatisch aufdecken, Siegertreppchen und Top 5", async ({ page, browser, phone }) => {
   test.setTimeout(120_000);
   await login(page);
   const themen = ["Robotik", "Künstliche Intelligenz", "Klimaforschung", "Raumfahrt", "3D-Druck", "Programmieren", "Chemie im Alltag", "Elektronik & Löten", "Mathe-Rätsel", "Bionik", "Astronomie", "Energie der Zukunft", "Medizintechnik", "Upcycling", "Game Design"];
@@ -173,8 +184,12 @@ test("Live-Umfrage mit vielen Themen: Zeitlimit, automatisch aufdecken, Siegertr
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`/app/forms/${created.id}/live`);
   await page.getByRole("button", { name: "Live-Abstimmung starten" }).click();
-  const phones = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser), phone(browser), phone(browser)]);
-  for (const p of phones) await p.goto(`/f/${created.slug}`);
+  const phones: Page[] = [];
+  for (let i = 0; i < 6; i++) {
+    const participant = await phone(browser);
+    await participant.goto(`/f/${created.slug}`);
+    phones.push(participant);
+  }
   await expect(page.locator(".lv-lobby-count b")).toHaveText("6");
 
   await page.keyboard.press("ArrowRight");
@@ -213,5 +228,4 @@ test("Live-Umfrage mit vielen Themen: Zeitlimit, automatisch aufdecken, Siegertr
   await page.keyboard.press("r");
   await expect(podium.locator(".lv-step-1")).toHaveCount(1);
   await expect(page.locator(".lv-step-1 .lv-winner span")).toHaveCount(3);
-  for (const p of phones) await p.context().close();
 });

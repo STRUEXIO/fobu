@@ -3,8 +3,12 @@ import { login } from "./helpers";
 
 test("Neues Formular aus der Vorlagen-Galerie mit Vorschau", async ({ page, browserName }) => {
   await login(page);
-  await page.getByRole("button", { name: "Neues Formular", exact: true }).click();
+  const create = page.getByRole("button", { name: "Neues Formular", exact: true });
+  await expect(create).toBeEnabled();
+  await create.focus();
+  await create.press("Enter");
   const dlg = page.getByRole("dialog", { name: "Neues Formular" });
+  await expect(dlg).toBeVisible();
   await expect(dlg.getByRole("button", { name: /Leer starten/ })).toBeVisible();
   await dlg.getByRole("button", { name: /Feedback & Evaluation/ }).click();
   await dlg.getByRole("button", { name: /Kurs-Feedback \(NPS\)/ }).click();

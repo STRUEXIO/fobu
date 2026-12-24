@@ -45,10 +45,11 @@ function bigPng(w: number, h: number) {
 
 test("Großes Logo wird verkleinert ausgeliefert; Ausrichtung und Größe einstellbar", async ({ page, browserName }) => {
   const n = `${browserName}${Date.now() % 100000}`;
-  const png = bigPng(3200, 1000);
-  expect(png.length).toBeGreaterThan(1_000_000);
   await login(page);
   await page.getByRole("link", { name: "Dateien" }).click();
+  await expect(page.locator("input[type=file]")).toBeAttached();
+  const png = bigPng(3200, 1000);
+  expect(png.length).toBeGreaterThan(1_000_000);
   await page.locator("input[type=file]").setInputFiles([{ name: `gross-${n}.png`, mimeType: "image/png", buffer: png }]);
   await expect(page.getByRole("status")).toContainText("hochgeladen", { timeout: 30_000 });
   const list = await (await page.request.get(`/api/v1/assets?q=gross-${n}`, { headers: { "x-fobu-request": "1" } })).json();

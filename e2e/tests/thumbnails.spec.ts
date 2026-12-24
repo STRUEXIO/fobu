@@ -14,7 +14,6 @@ function editorCsp() {
 }
 
 test("Vorschaubilder für Bilder, Videos und PDFs – auch unter der Produktions-CSP; fehlende werden nachgereicht", async ({ page, browserName }) => {
-  test.skip(browserName === "webkit", "WebKit in CI kann kein WebM dekodieren");
   const csp = editorCsp();
   // CSP wie hinter nginx: auf jede Editor-Seite setzen
   await page.route(/\/app\//, async (route) => {

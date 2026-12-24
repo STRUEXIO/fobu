@@ -26,9 +26,7 @@ async function scan(page: Page, name: string, out: string[], skip: string[] = []
 }
 
 for (const scheme of ["light", "dark"] as const)
-test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page, browserName }) => {
-  // axe misst unabhängig von der Engine; Safari-Eigenheiten prüfen keyboard.spec und die übrigen Tests.
-  test.skip(browserName !== "chromium", "nur Chromium");
+test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
   test.setTimeout(300_000);
   const out: string[] = [];
   const scanHere = (name: string, skip?: string[]) => scan(page, name, out, skip);
