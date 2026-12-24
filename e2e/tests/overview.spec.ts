@@ -16,7 +16,12 @@ test("Neues Formular aus der Vorlagen-Galerie mit Vorschau", async ({ page, brow
   await expect(detail.frameLocator("iframe[title='Vorschau des Formulars']").getByText(/Wie wahrscheinlich/)).toBeVisible();
   const title = `Feedback Sommerkurs ${browserName}`;
   await detail.getByLabel("Titel deines Formulars").fill(title);
+  await expect(detail.getByLabel("Titel deines Formulars")).toHaveValue(title);
+  const created = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/forms",
+  );
   await detail.getByRole("button", { name: "Mit dieser Vorlage starten" }).click();
+  expect((await created).ok()).toBe(true);
   await page.waitForURL(/\/app\/forms\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });

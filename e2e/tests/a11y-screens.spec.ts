@@ -26,11 +26,18 @@ async function scan(page: Page, name: string, out: string[], skip: string[] = []
 }
 
 for (const scheme of ["light", "dark"] as const)
-test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
+test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page: initialPage, context }) => {
+  let page = initialPage;
   test.setTimeout(300_000);
   const out: string[] = [];
   const scanHere = (name: string, skip?: string[]) => scan(page, name, out, skip);
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+  // Bound WebKit page lifetime across heavy axe scans without losing session cookies.
+  async function freshPage() {
+    await page.close();
+    page = await context.newPage();
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+  }
   await login(page);
   const ws = TEMPLATES.find((t) => t.slug === "workshop")!;
   const form = await (await page.request.post("/api/v1/forms", { data: { title: "A11y Workshop", definition: { ...ws.input, title: `A11y ${scheme}` } }, headers: H })).json();
@@ -42,11 +49,13 @@ test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
     await page.waitForLoadState("networkidle");
     await scanHere(`${scheme} ${p}`);
   }
+  await freshPage();
   for (const tab of ["erscheinungsbild", "benutzer", "gruppen", "anmeldung", "protokoll", "system", "datenschutz", "api"]) {
     await page.goto(`/app/admin/${tab}`);
     await page.waitForLoadState("networkidle");
     await scanHere(`${scheme} admin/${tab}`);
   }
+  await freshPage();
   await page.goto(`/app/forms/${form.id}`);
   await expect(page.getByLabel("Formulartitel")).toBeVisible();
   await page.getByRole("textbox", { name: "Frage" }).first().click();
@@ -65,6 +74,7 @@ test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
   await page.getByRole("button", { name: "Vorschau" }).first().click({ timeout: 4000 }).catch(() => {});
   await scanHere(`${scheme} editor: Vorschau`);
 
+  await freshPage();
   // Antworten mit Daten
   for (let i = 0; i < 3; i++) await page.request.post(`/api/v1/forms/${form.id}/test-submissions`, { data: {}, headers: H }).catch(() => {});
   await page.goto(`/app/forms/${form.id}/antworten`);
@@ -79,17 +89,21 @@ test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
   await page.waitForTimeout(500);
   await scanHere(`${scheme} Antwort-Detail`);
   await page.keyboard.press("Escape");
+  await freshPage();
   // Dialoge
   await page.goto(`/app/`);
-  await page.getByRole("button", { name: /Neues Formular/ }).first().click({ timeout: 4000 }).catch(() => {});
+  await page.getByRole("button", { name: "Neues Formular", exact: true }).press("Enter");
+  await expect(page.getByRole("dialog", { name: "Neues Formular" })).toBeVisible();
   await scanHere(`${scheme} Dialog Neues Formular`);
   await page.keyboard.press("Escape");
   // Entwurf: „Veröffentlichen“ öffnet den Dialog.
   const draft = await (await page.request.post("/api/v1/forms", { data: { title: `A11y Entwurf ${scheme}` }, headers: H })).json();
   await page.goto(`/app/forms/${draft.id}`);
-  await page.getByRole("button", { name: "Veröffentlichen", exact: true }).click({ timeout: 4000 }).catch(() => {});
+  await page.getByRole("button", { name: "Veröffentlichen", exact: true }).click();
+  await expect(page.locator('[role="dialog"][aria-labelledby="pub-h"]')).toBeVisible();
   await scanHere(`${scheme} Dialog Veröffentlichen`);
   await page.keyboard.press("Escape");
+  await freshPage();
   // Mobil: Editor und Antworten
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/app/forms/${form.id}`);
@@ -101,6 +115,7 @@ test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
   await scanHere(`${scheme} mobil Antworten`);
   await page.setViewportSize({ width: 1280, height: 800 });
 
+  await freshPage();
   // Formular: Fehlerzustand, Ende
   await page.goto(`/f/${form.slug}`);
   await page.waitForLoadState("networkidle");
@@ -118,6 +133,7 @@ test(`[${scheme}] alle Bereiche ohne axe-Verstöße`, async ({ page }) => {
     await scanHere(`${scheme} demo ${slug} nach Weiter`);
   }
 
+  await freshPage();
   // Absenden bis zur Endseite, Verwaltung, geteilte Ergebnisse
   const fb = await (await page.request.post("/api/v1/forms", { data: { title: "A11y Kurz", definition: { schemaVersion: 1, title: "Kurz", settings: { selfEditDays: 7 }, pages: [{ id: "p1", blocks: [{ id: "f_n", type: "short_text", key: "name", label: "Name", required: true }, { id: "f_m", type: "email", key: "email", label: "E-Mail", required: true }, { id: "f_r", type: "rating", key: "note", label: "Note" }] }], endings: [{ id: "e1", title: "Danke!" }] } }, headers: H })).json();
   await page.request.put(`/api/v1/forms/${fb.id}/automations`, { data: { confirmation: { enabled: true, emailFieldId: "f_m", allowCancel: true } }, headers: H });
