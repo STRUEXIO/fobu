@@ -25,7 +25,7 @@ Download **docker-compose.yml** and **init-env.sh** from the same release. You n
 2. Run `docker compose up -d` and check `docker compose ps`.
 3. Open http://localhost:8080/app/ and sign in with ADMIN_EMAIL and ADMIN_PASSWORD. Create a form with **Neues Formular**, add a required question, preview it and open it for responses. Submit a test via the shared link and check **Antworten**.
 
-Compose uses ghcr.io/struexio/fobu-api:0.1.1 and ghcr.io/struexio/fobu-web:0.1.1. For an unreleased checkout use `docker compose -f docker-compose.build.yml up -d --build` instead. Set FOBU_PORT to change the host port. For Portainer, HTTPS, upgrades and backups see the [operator guide](docs/guide/README.md).
+Compose uses ghcr.io/struexio/fobu-api:0.1.2 and ghcr.io/struexio/fobu-web:0.1.2. For an unreleased checkout use `docker compose -f docker-compose.build.yml up -d --build` instead. Set FOBU_PORT to change the host port. For Portainer, HTTPS, upgrades and backups see the [operator guide](docs/guide/README.md).
 
 Prefer a subscription? [FoBu hosting by STRUEX](https://fobu-app.de).
 
