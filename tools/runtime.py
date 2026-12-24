@@ -19,7 +19,8 @@ try:
             for m in tar:
                 if m.isdir():continue
                 n=m.name.removeprefix('./')
-                if n in ['.dockerenv','etc/resolv.conf','etc/hosts','etc/hostname']:continue
+                if n=='etc/mtab' and m.issym() and m.linkname=='/proc/mounts':continue
+                if n in ['.dockerenv','etc/resolv.conf','etc/hosts','etc/hostname','dev/console'] and m.isfile() and m.size==0:continue
                 if not m.isfile() or not (n.startswith(root) or n in expected):raise SystemExit('Unexpected runtime file '+n)
                 seen.add(n)
                 if n in (root+'LICENSE',root+'RUNTIME_NOTICES.txt',root+'THIRD_PARTY_NOTICES.txt'):
