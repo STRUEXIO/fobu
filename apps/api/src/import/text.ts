@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { FormSpec, SpecField } from "../ai/generate";
 
 /*
@@ -25,8 +26,8 @@ const TYPE_HINTS: Array<[RegExp, SpecField["type"]]> = [
   [/^(bewertung|sterne|rating)$/, "rating"],
   [/^nps$/, "nps"],
   [/^(skala|scale)$/, "scale"],
-  [/^(datei|upload|dateien)$/, "file_upload"],
-  [/^(unterschrift|signatur)$/, "signature"],
+  [/^(datei|upload|dateien|file)$/, "file_upload"],
+  [/^(unterschrift|signatur|signature)$/, "signature"],
   [/^(einwilligung|zustimmung|consent)$/, "consent"],
   [/^(dropdown|auswahlliste)$/, "dropdown"],
   [/^(url|link|webseite)$/, "url"],
@@ -36,10 +37,10 @@ const TYPE_HINTS: Array<[RegExp, SpecField["type"]]> = [
 function guessType(label: string): SpecField["type"] {
   const l = label.toLowerCase();
   if (/e-?mail/.test(l)) return "email";
-  if (/telefon|handy|mobilnummer/.test(l)) return "phone";
-  if (/geburtsdatum|\bdatum\b/.test(l)) return "date";
-  if (/anmerkung|kommentar|nachricht|bemerkung|was möchtest du uns|sonst noch|beschreib/.test(l)) return "long_text";
-  if (/weiterempfehl/.test(l)) return "nps";
+  if (/telefon|handy|mobilnummer|phone|mobile/.test(l)) return "phone";
+  if (/geburtsdatum|birthday|\bdate\b|\bdatum\b/.test(l)) return "date";
+  if (/comments?|message|describe|anmerkung|kommentar|nachricht|bemerkung|was möchtest du uns|sonst noch|beschreib/.test(l)) return "long_text";
+  if (/likely.*recommend|weiterempfehl/.test(l)) return "nps";
   return "short_text";
 }
 
@@ -50,7 +51,7 @@ export interface ImportResult {
 
 export function parseQuestionText(text: string): ImportResult {
   const warnings: string[] = [];
-  const spec: FormSpec = { title: "", pages: [{ fields: [] }], ending: { title: "Danke!" } };
+  const spec: FormSpec = { title: "", pages: [{ fields: [] }], ending: { title: uiText("Danke!") } };
   let page = spec.pages[0]!;
   let current: SpecField | null = null;
 
@@ -102,7 +103,7 @@ export function parseQuestionText(text: string): ImportResult {
       continue;
     }
     if (opt && !current) {
-      warnings.push(`Option ohne Frage übersprungen: „${opt[3]}“`);
+      warnings.push(uiText("Option ohne Frage übersprungen: „{0}“", opt[3]));
       continue;
     }
     // Neue Frage
@@ -136,11 +137,11 @@ export function parseQuestionText(text: string): ImportResult {
   for (const p of spec.pages)
     for (const f of p.fields)
       if (["single_choice", "multiple_choice", "dropdown"].includes(f.type) && !(f.choices?.length)) {
-        warnings.push(`„${f.label}“ hat keine Optionen – als Textfrage angelegt.`);
+        warnings.push(uiText("„{0}“ hat keine Optionen – als Textfrage angelegt.", f.label));
         f.type = "short_text";
       }
   spec.pages = spec.pages.filter((p) => p.fields.length);
   if (!spec.pages.length) spec.pages = [{ fields: [] }];
-  if (!spec.title) spec.title = "Importiertes Formular";
+  if (!spec.title) spec.title = uiText("Importiertes Formular");
   return { spec, warnings };
 }

@@ -1,3 +1,5 @@
+import { engineRegion } from "./uiLanguage";
+import { uiText } from "./uiLanguage";
 import { addressValue, dateRangeValue } from "./composite";
 import { amountValue, orderQuantities } from "./money";
 import { pollTally } from "./poll";
@@ -166,7 +168,7 @@ function numberBuckets(values: number[]): CountRow[] {
   }
   const n = 8;
   const width = (max - min) / n;
-  const fmt = (x: number) => round(x, 1).toLocaleString("de-DE");
+  const fmt = (x: number) => round(x, 1).toLocaleString(engineRegion());
   return Array.from({ length: n }, (_, i) => {
     const lo = min + i * width;
     const hi = i === n - 1 ? max : lo + width;
@@ -260,7 +262,7 @@ function fieldAcc(field: Field): FieldAcc {
         ),
         result: () => {
           const rows: CountRow[] = field.choices.map((c) => ({ id: c.id, label: c.label, count: counts.get(c.id) ?? 0, share: share(counts.get(c.id) ?? 0, answered) }));
-          if ("allowOther" in field && field.allowOther) rows.push({ id: OTHER_CHOICE_ID, label: "Sonstiges", count: counts.get(OTHER_CHOICE_ID) ?? 0, share: share(counts.get(OTHER_CHOICE_ID) ?? 0, answered) });
+          if ("allowOther" in field && field.allowOther) rows.push({ id: OTHER_CHOICE_ID, label: uiText("Sonstiges"), count: counts.get(OTHER_CHOICE_ID) ?? 0, share: share(counts.get(OTHER_CHOICE_ID) ?? 0, answered) });
           return { kind: "choice", ...base, type: field.type, answered, multiple, rows, otherTexts: other.newest() };
         },
       };
@@ -278,10 +280,10 @@ function fieldAcc(field: Field): FieldAcc {
           const rows: CountRow[] =
             field.type === "yes_no"
               ? [
-                  { id: "yes", label: "Ja", count: yes, share: share(yes, answered) },
-                  { id: "no", label: "Nein", count: no, share: share(no, answered) },
+                  { id: "yes", label: uiText("Ja"), count: yes, share: share(yes, answered) },
+                  { id: "no", label: uiText("Nein"), count: no, share: share(no, answered) },
                 ]
-              : [{ id: "yes", label: "Zugestimmt", count: yes, share: share(yes, answered) }];
+              : [{ id: "yes", label: uiText("Zugestimmt"), count: yes, share: share(yes, answered) }];
           return { kind: "choice", ...base, type: field.type, answered, multiple: false, rows, otherTexts: [] };
         },
       };

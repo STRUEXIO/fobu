@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Film, ExternalLink, FileText, Folder as FolderIcon, FolderPlus, Image as ImageIcon, Library, Pencil, Share2, Trash2, Type, Upload, X } from "lucide-react";
 import { api, ApiError, type Asset, type AssetFolder, type AssetKind, atLeast } from "../lib/api";
@@ -7,13 +8,13 @@ import { assetFormData, canThumbnail, fmtSize, needsWeb, setWeb, thumbnailFromUr
 const thumbTried = new Set<string>();
 import { ShareDialog } from "./ShareDialog";
 
-const KINDS: Array<[AssetKind | "", string]> = [
-  ["", "Alle"],
-  ["image", "Bilder"],
+const KINDS = (): Array<[AssetKind | "", string]> => [
+  ["", uiText("Alle")],
+  ["image", uiText("Bilder")],
   ["pdf", "PDF"],
-  ["video", "Videos"],
-  ["document", "Dokumente"],
-  ["font", "Schriften"],
+  ["video", uiText("Videos")],
+  ["document", uiText("Dokumente")],
+  ["font", uiText("Schriften")],
 ];
 const ACCEPT: Record<string, string> = {
   image: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg",
@@ -100,29 +101,29 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
     let ok = 0;
     const errors: string[] = [];
     for (const [i, f] of list.entries()) {
-      setBusy(`Lädt ${i + 1} von ${list.length}: ${f.name}`);
+      setBusy(uiText("Lädt {0} von {1}: {2}", i + 1, list.length, f.name));
       try {
         const a = await api.uploadAsset(await assetFormData(f, current || null, category ? [category] : []));
         ok++;
         if (list.length === 1) setSelected(a);
       } catch (e) {
-        errors.push(`${f.name}: ${e instanceof ApiError ? e.message : "fehlgeschlagen"}`);
+        errors.push(`${f.name}: ${e instanceof ApiError ? e.message : uiText("fehlgeschlagen")}`);
       }
     }
     setBusy(null);
-    setMsg(errors.length ? { ok: false, text: `${ok} hochgeladen. ${errors.join(" · ")}` } : { ok: true, text: `${ok} ${ok === 1 ? "Datei" : "Dateien"} hochgeladen.` });
+    setMsg(errors.length ? { ok: false, text: uiText("{0} hochgeladen. {1}", ok, errors.join(" · ")) } : { ok: true, text: uiText("{0} {1} hochgeladen.", ok, ok === 1 ? uiText("Datei") : uiText("Dateien")) });
     void load();
   };
 
   const newFolder = async () => {
-    const name = prompt("Name des neuen Ordners");
+    const name = prompt(uiText("Name des neuen Ordners"));
     if (!name?.trim()) return;
     try {
       const f = await api.createAssetFolder(name.trim(), current || null);
       await loadFolders();
       setCurrent(f.id);
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Ordner konnte nicht angelegt werden." });
+      setMsg({ ok: false, text: e instanceof ApiError ? e.message : uiText("Ordner konnte nicht angelegt werden.") });
     }
   };
 
@@ -155,9 +156,9 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
         if (canUpload) void upload(e.dataTransfer.files);
       }}
     >
-      <nav aria-label="Ordner der Bibliothek" className="space-y-0.5 text-sm">
+      <nav aria-label={uiText("Ordner der Bibliothek")} className="space-y-0.5 text-sm">
         <button className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-semibold ${current === "" ? "bg-fobu-tint text-fobu-deep" : "hover:bg-black/5"}`} aria-current={current === "" ? "page" : undefined} onClick={() => setCurrent("")}>
-          <Library size={15} aria-hidden="true" /> Gemeinsame Dateien
+          <Library size={15} aria-hidden="true" /> {uiText("Gemeinsame Dateien")}
         </button>
         {tree.map(({ f, depth }) => (
           <button
@@ -172,17 +173,17 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
           </button>
         ))}
         <button className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-mute hover:bg-black/5 hover:text-ink" onClick={() => void newFolder()}>
-          <FolderPlus size={15} aria-hidden="true" /> {current ? "Unterordner" : "Neuer Ordner"}
+          <FolderPlus size={15} aria-hidden="true" /> {current ? uiText("Unterordner") : uiText("Neuer Ordner")}
         </button>
-        <p className="px-2 pt-2 text-xs text-mute">Gemeinsame Dateien sehen alle. Ordner sind privat, bis du sie freigibst.</p>
+        <p className="px-2 pt-2 text-xs text-mute">{uiText("Gemeinsame Dateien sehen alle. Ordner sind privat, bis du sie freigibst.")}</p>
       </nav>
 
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <input className="input max-w-xs" type="search" placeholder="Suchen" aria-label="Dateien durchsuchen" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input max-w-xs" type="search" placeholder={uiText("Suchen")} aria-label={uiText("Dateien durchsuchen")} value={q} onChange={(e) => setQ(e.target.value)} />
           {(!pick || pick === "any") && (
-            <div role="group" aria-label="Dateityp" className="flex gap-1 rounded-lg bg-desk p-0.5">
-              {KINDS.map(([k, l]) => (
+            <div role="group" aria-label={uiText("Dateityp")} className="flex gap-1 rounded-lg bg-desk p-0.5">
+              {KINDS().map(([k, l]) => (
                 <button key={k || "all"} aria-pressed={kind === k} className={`btn h-8 px-2.5 text-xs ${kind === k ? "bg-paper shadow-sm" : "text-mute"}`} onClick={() => setKind(k)}>
                   {l}
                 </button>
@@ -190,8 +191,8 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
             </div>
           )}
           {data && data.categories.length > 0 && (
-            <select className="input h-9 w-44" aria-label="Kategorie" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Alle Kategorien</option>
+            <select className="input h-9 w-44" aria-label={uiText("Kategorie")} value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">{uiText("Alle Kategorien")}</option>
               {data.categories.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name} ({c.count})
@@ -203,13 +204,13 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
             {canManageFolder && (
               <>
                 <button className="btn-ghost h-9" onClick={() => setShare(folder!)}>
-                  <Share2 size={15} /> Freigeben
+                  <Share2 size={15} /> {uiText("Freigeben")}
                 </button>
                 <button
                   className="btn-ghost h-9"
-                  aria-label="Ordner umbenennen"
+                  aria-label={uiText("Ordner umbenennen")}
                   onClick={async () => {
-                    const name = prompt("Neuer Name", folder!.name);
+                    const name = prompt(uiText("Neuer Name"), folder!.name);
                     if (name?.trim()) await api.updateAssetFolder(folder!.id, { name: name.trim() }).then(loadFolders);
                   }}
                 >
@@ -217,9 +218,9 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
                 </button>
                 <button
                   className="btn-ghost h-9 hover:text-danger"
-                  aria-label="Ordner löschen"
+                  aria-label={uiText("Ordner löschen")}
                   onClick={async () => {
-                    if (!confirm(`Ordner „${folder!.name}“ löschen? Die Dateien darin wandern eine Ebene nach oben.`)) return;
+                    if (!confirm(uiText("Ordner „{0}“ löschen? Die Dateien darin wandern eine Ebene nach oben.", folder!.name))) return;
                     await api.deleteAssetFolder(folder!.id);
                     setCurrent(folder!.parentId ?? "");
                     void loadFolders();
@@ -231,7 +232,7 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
             )}
             {canUpload && (
               <button className="btn-primary h-9" onClick={() => input.current?.click()} disabled={!!busy}>
-                <Upload size={15} /> Hochladen
+                <Upload size={15} /> {uiText("Hochladen")}
               </button>
             )}
             <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" accept={pick && pick !== "any" ? ACCEPT[pick] : undefined} onChange={(e) => e.target.files && void upload(e.target.files).then(() => (e.target.value = ""))} />
@@ -250,7 +251,7 @@ export function AssetBrowser({ pick, onPick }: { pick?: AssetKind | "any"; onPic
               <div className="grid h-48 place-items-center text-center text-sm text-mute">
                 <div>
                   <Upload size={22} className="mx-auto mb-2" aria-hidden="true" />
-                  {canUpload ? "Dateien hierher ziehen oder „Hochladen“ – Bilder, PDFs, Dokumente bis 25 MB, Videos (MP4, WebM) bis 100 MB." : "Keine Dateien."}
+                  {canUpload ? uiText("Dateien hierher ziehen oder „Hochladen“ – Bilder, PDFs, Dokumente bis 25 MB, Videos (MP4, WebM) bis 100 MB.") : uiText("Keine Dateien.")}
                 </div>
               </div>
             ) : (
@@ -303,13 +304,13 @@ function Details({ a, folders, onPick, onChanged, onClose }: { a: Asset; folders
     void api.assetUsage(a.id).then(setUsage, () => setUsage(null));
   }, [a.id]);
   const save = (patch: Parameters<typeof api.updateAsset>[1]) =>
-    api.updateAsset(a.id, patch).then(onChanged, (e) => setError(e instanceof ApiError ? e.message : "Speichern fehlgeschlagen."));
+    api.updateAsset(a.id, patch).then(onChanged, (e) => setError(e instanceof ApiError ? e.message : uiText("Speichern fehlgeschlagen.")));
 
   return (
-    <aside aria-label={`Details zu ${a.name}`} className="h-fit space-y-3 rounded-[var(--radius-card)] bg-paper p-4 shadow-[var(--shadow-paper)]">
+    <aside aria-label={uiText("Details zu {0}", a.name)} className="h-fit space-y-3 rounded-[var(--radius-card)] bg-paper p-4 shadow-[var(--shadow-paper)]">
       <div className="flex items-start justify-between gap-2">
         <h2 className="min-w-0 break-words text-sm font-bold">{a.fileName}</h2>
-        <button className="icon-btn -mr-1 -mt-1 shrink-0" aria-label="Details schließen" onClick={onClose}>
+        <button className="icon-btn -mr-1 -mt-1 shrink-0" aria-label={uiText("Details schließen")} onClick={onClose}>
           <X size={15} />
         </button>
       </div>
@@ -322,20 +323,20 @@ function Details({ a, folders, onPick, onChanged, onClose }: { a: Asset; folders
       )}
       {onPick && (
         <button className="btn-primary w-full" onClick={() => onPick(a)}>
-          <Check size={15} /> Diese Datei verwenden
+          <Check size={15} /> {uiText("Diese Datei verwenden")}
         </button>
       )}
       <label className="block">
-        <span className="label">Name</span>
+        <span className="label">{uiText("Name")}</span>
         <input className="input" value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== a.name && void save({ name: name.trim() })} />
       </label>
       <label className="block">
-        <span className="label">Kategorien (mit Komma getrennt)</span>
+        <span className="label">{uiText("Kategorien (mit Komma getrennt)")}</span>
         <input
           className="input"
           value={cats}
           disabled={!canEdit}
-          placeholder="Logo, Kurs Robotik"
+          placeholder={uiText("Logo, Kurs Robotik")}
           onChange={(e) => setCats(e.target.value)}
           onBlur={() => {
             const next = cats.split(",").map((c) => c.trim()).filter(Boolean);
@@ -345,9 +346,9 @@ function Details({ a, folders, onPick, onChanged, onClose }: { a: Asset; folders
       </label>
       {canEdit && (
         <label className="block">
-          <span className="label">Ordner</span>
+          <span className="label">{uiText("Ordner")}</span>
           <select className="input" value={a.folderId ?? ""} onChange={(e) => void save({ folderId: e.target.value || null })}>
-            <option value="">Gemeinsame Dateien</option>
+            <option value="">{uiText("Gemeinsame Dateien")}</option>
             {folders
               .filter((f) => atLeast(f.access, "edit"))
               .map((f) => (
@@ -360,10 +361,10 @@ function Details({ a, folders, onPick, onChanged, onClose }: { a: Asset; folders
       )}
       <p className="text-xs text-mute">
         {fmtSize(a.size)}
-        {a.width ? ` · ${a.width}×${a.height} px` : ""} · {new Date(a.createdAt).toLocaleDateString("de-DE")}
+        {a.width ? ` · ${a.width}×${a.height} px` : ""} · {new Date(a.createdAt).toLocaleDateString(uiRegion())}
       </p>
       {a.webSize != null && (
-        <p className="text-xs text-fobu-deep">Formulare laden eine verkleinerte Fassung ({fmtSize(a.webSize)}) – das Original bleibt erhalten.</p>
+        <p className="text-xs text-fobu-deep">{uiText("Formulare laden eine verkleinerte Fassung (")}{fmtSize(a.webSize)}{uiText(") – das Original bleibt erhalten.")}</p>
       )}
       <div className="flex gap-1">
         <button
@@ -375,16 +376,16 @@ function Details({ a, folders, onPick, onChanged, onClose }: { a: Asset; folders
               .catch(() => {})
           }
         >
-          {copied ? <Check size={14} /> : <Copy size={14} />} Link kopieren
+          {copied ? <Check size={14} /> : <Copy size={14} />} {uiText("Link kopieren")}
         </button>
-        <a className="btn-ghost h-8" href={a.webSize != null ? `${a.url}?original=1` : a.url} target="_blank" rel="noreferrer" aria-label="Datei öffnen">
+        <a className="btn-ghost h-8" href={a.webSize != null ? `${a.url}?original=1` : a.url} target="_blank" rel="noreferrer" aria-label={uiText("Datei öffnen")}>
           <ExternalLink size={14} />
         </a>
       </div>
-      <p className="text-xs text-mute">Dateien der Bibliothek sind über ihren Link öffentlich abrufbar – nur so können Formulare sie anzeigen.</p>
+      <p className="text-xs text-mute">{uiText("Dateien der Bibliothek sind über ihren Link öffentlich abrufbar – nur so können Formulare sie anzeigen.")}</p>
       {usage && (
         <div className="text-xs">
-          <span className="font-semibold">Verwendet in:</span> {usage.length ? usage.map((u) => u.title).join(", ") : "keinem Formular"}
+          <span className="font-semibold">{uiText("Verwendet in:")}</span> {usage.length ? usage.map((u) => u.title).join(", ") : uiText("keinem Formular")}
         </div>
       )}
       {error && (
@@ -397,13 +398,13 @@ function Details({ a, folders, onPick, onChanged, onClose }: { a: Asset; folders
           className="btn-ghost h-8 text-danger"
           onClick={async () => {
             const used = usage?.length ?? 0;
-            if (!confirm(used ? `„${a.name}“ wird in ${used} Formular(en) verwendet und fehlt dort danach. Trotzdem löschen?` : `„${a.name}“ endgültig löschen?`)) return;
+            if (!confirm(used ? uiText("„{0}“ wird in {1} Formular(en) verwendet und fehlt dort danach. Trotzdem löschen?", a.name, used) : uiText("„{0}“ endgültig löschen?", a.name))) return;
             await api.deleteAsset(a.id, used > 0);
             onClose();
             onChanged();
           }}
         >
-          <Trash2 size={14} /> Löschen
+          <Trash2 size={14} /> {uiText("Löschen")}
         </button>
       )}
     </aside>

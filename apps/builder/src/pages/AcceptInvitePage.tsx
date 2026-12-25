@@ -1,3 +1,4 @@
+import { uiRegion, uiText } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { navigate } from "../lib/router";
@@ -13,8 +14,8 @@ export function AcceptInvitePage({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!token) return setError("Der Einladungslink ist unvollständig.");
-    api.invitation(token).then(setInfo, (e) => setError(e instanceof ApiError ? e.message : "Einladung konnte nicht geladen werden."));
+    if (!token) return setError(uiText("Der Einladungslink ist unvollständig."));
+    api.invitation(token).then(setInfo, (e) => setError(e instanceof ApiError ? e.message : uiText("Einladung konnte nicht geladen werden.")));
   }, [token]);
 
   return (
@@ -40,23 +41,23 @@ export function AcceptInvitePage({ onDone }: { onDone: () => void }) {
                 onDone();
                 navigate("/");
               } catch (err) {
-                setError(err instanceof ApiError ? err.message : "Konto konnte nicht angelegt werden.");
+                setError(err instanceof ApiError ? err.message : uiText("Konto konnte nicht angelegt werden."));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            <h1 className="mb-1 text-lg font-semibold">Willkommen bei Fobu</h1>
+            <h1 className="mb-1 text-lg font-semibold">{uiText("Willkommen bei Fobu")}</h1>
             <p className="mb-6 text-sm text-mute">
-              Leg dein Konto für <strong>{info.email}</strong>
-              {info.workspace ? ` im Arbeitsbereich „${info.workspace}“` : ""} an.
+              {uiText("Leg dein Konto für")} <strong>{info.email}</strong>
+              {info.workspace ? (" " + uiText("im Arbeitsbereich „{0}“", info.workspace)) : ""}{uiRegion() === "en-GB" ? "." : " an."}
             </p>
             <label className="label" htmlFor="name">
-              Dein Name
+              {uiText("Dein Name")}
             </label>
             <input id="name" className="input mb-4" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
             <label className="label" htmlFor="pw">
-              Passwort (mind. 10 Zeichen)
+              {uiText("Passwort (mind. 10 Zeichen)")}
             </label>
             <input id="pw" className="input mb-6" type="password" autoComplete="new-password" minLength={10} required value={password} onChange={(e) => setPassword(e.target.value)} />
             {error && (
@@ -65,7 +66,7 @@ export function AcceptInvitePage({ onDone }: { onDone: () => void }) {
               </p>
             )}
             <button className="btn-primary w-full" disabled={busy}>
-              {busy ? "Wird angelegt …" : "Konto anlegen"}
+              {busy ? uiText("Wird angelegt …") : uiText("Konto anlegen")}
             </button>
           </form>
         )}

@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -49,7 +50,7 @@ const forget = (sessionId: string) => {
 
 async function versionDef(db: Db, versionId: string): Promise<FormDefinition> {
   const [v] = await db.select({ definition: schema.formVersions.definition }).from(schema.formVersions).where(eq(schema.formVersions.id, versionId));
-  if (!v) throw new HttpError(404, "Version nicht gefunden");
+  if (!v) throw new HttpError(404, uiText("Version nicht gefunden"));
   return normalizeStored(v.definition);
 }
 
@@ -163,7 +164,7 @@ async function leaderboard(db: Db, sessionId: string, limit = 10) {
     .groupBy(schema.liveParticipants.id)
     .orderBy(sql`3 desc`, asc(schema.liveParticipants.joinedAt))
     .limit(limit);
-  return rows.map((r, i) => ({ rank: i + 1, nickname: r.nickname || "Anonym", points: r.points, right: r.right, id: r.id }));
+  return rows.map((r, i) => ({ rank: i + 1, nickname: r.nickname || uiText("Anonym"), points: r.points, right: r.right, id: r.id }));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -177,12 +178,12 @@ export function registerLivePublicRoutes(pub: Hono<any>, d: { db: Db; rateLimite
       .from(schema.formVersions)
       .innerJoin(schema.forms, eq(schema.forms.id, schema.formVersions.formId))
       .where(eq(schema.formVersions.id, versionId));
-    if (!row || row.form.status !== "live") throw new HttpError(404, "Formular nicht gefunden");
+    if (!row || row.form.status !== "live") throw new HttpError(404, uiText("Formular nicht gefunden"));
     // Beendete Sitzungen bleiben noch eine Weile sichtbar („Danke fürs Mitmachen“, Platzierung).
     const latest = await cached(`active:${row.form.id}`, 800, () => latestSession(db, row.form.id));
     const s = latest && (latest.status !== "ended" || (latest.endedAt?.getTime() ?? 0) > Date.now() - 6 * 3600_000) ? latest : null;
     const def = await cached(`def:${s?.versionId ?? versionId}`, 30_000, () => versionDef(db, s?.versionId ?? versionId));
-    if (!isLiveEnabled(def)) throw new HttpError(404, "Keine Live-Abstimmung");
+    if (!isLiveEnabled(def)) throw new HttpError(404, uiText("Keine Live-Abstimmung"));
     return { form: row.form, session: s, def };
   };
 
@@ -236,11 +237,11 @@ export function registerLivePublicRoutes(pub: Hono<any>, d: { db: Db; rateLimite
   pub.post("/versions/:id/live/join", d.rateLimited, async (c) => {
     await d.requireAccess(c.req.param("id"), c.req.header("x-fobu-access"));
     const body = z.object({ token: z.string().regex(TOKEN), nickname: z.string().max(40).optional() }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const { session, def } = await target(c.req.param("id"));
-    if (!session || session.status === "ended") throw new HttpError(410, "Die Live-Abstimmung läuft gerade nicht.");
+    if (!session || session.status === "ended") throw new HttpError(410, uiText("Die Live-Abstimmung läuft gerade nicht."));
     const nickname = (body.data.nickname ?? "").replace(/\s+/g, " ").trim().slice(0, 24);
-    if (isLiveQuiz(def) && !nickname) throw new HttpError(422, "Bitte gib einen Spitznamen ein.");
+    if (isLiveQuiz(def) && !nickname) throw new HttpError(422, uiText("Bitte gib einen Spitznamen ein."));
     const existing = await participant(session.id, body.data.token);
     if (existing) {
       if (nickname && nickname !== existing.nickname) await db.update(schema.liveParticipants).set({ nickname }).where(eq(schema.liveParticipants.id, existing.id));
@@ -257,21 +258,21 @@ export function registerLivePublicRoutes(pub: Hono<any>, d: { db: Db; rateLimite
   pub.post("/versions/:id/live/answer", d.rateLimited, async (c) => {
     await d.requireAccess(c.req.param("id"), c.req.header("x-fobu-access"));
     const body = z.object({ token: z.string().regex(TOKEN), fieldId: z.string().max(64), value: z.unknown() }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const { session, def } = await target(c.req.param("id"));
-    if (!session || session.status === "ended" || session.status === "lobby") throw new HttpError(409, "Diese Frage ist gerade nicht offen.");
+    if (!session || session.status === "ended" || session.status === "lobby") throw new HttpError(409, uiText("Diese Frage ist gerade nicht offen."));
     const qs = liveQuestions(def);
     const field = qs.find((q) => q.id === body.data.fieldId);
-    if (!field) throw new HttpError(404, "Frage nicht gefunden");
+    if (!field) throw new HttpError(404, uiText("Frage nicht gefunden"));
     const pacing = def.settings.live?.pacing ?? "presenter";
     const quiz = isLiveQuiz(def);
     const now = Date.now();
     let elapsed = 0;
     if (pacing === "presenter") {
-      if (session.status !== "question" || qs[session.currentIndex]?.id !== field.id) throw new HttpError(409, "Diese Frage ist gerade nicht offen.");
+      if (session.status !== "question" || qs[session.currentIndex]?.id !== field.id) throw new HttpError(409, uiText("Diese Frage ist gerade nicht offen."));
       elapsed = now - (session.questionStartedAt?.getTime() ?? now);
       const limit = questionLimitMs(def);
-      if (limit !== null && session.questionStartedAt && elapsed > limit + GRACE_MS) throw new HttpError(409, quiz ? "Die Zeit ist leider abgelaufen." : "Die Abstimmung zu dieser Frage ist schon beendet.");
+      if (limit !== null && session.questionStartedAt && elapsed > limit + GRACE_MS) throw new HttpError(409, quiz ? uiText("Die Zeit ist leider abgelaufen.") : uiText("Die Abstimmung zu dieser Frage ist schon beendet."));
     }
     const issues = validateAnswer({ ...field, required: true } as Field, body.data.value);
     if (issues.length) throw new HttpError(422, issues[0]!.message);
@@ -279,11 +280,11 @@ export function registerLivePublicRoutes(pub: Hono<any>, d: { db: Db; rateLimite
     if (typeof value === "string") value = value.trim().slice(0, 500);
     let p = await participant(session.id, body.data.token);
     if (!p) {
-      if (quiz) throw new HttpError(403, "Bitte zuerst mit einem Spitznamen beitreten.");
+      if (quiz) throw new HttpError(403, uiText("Bitte zuerst mit einem Spitznamen beitreten."));
       const id = newId();
       await db.insert(schema.liveParticipants).values({ id, sessionId: session.id, tokenHash: sha(body.data.token), nickname: "" }).onConflictDoNothing();
       p = await participant(session.id, body.data.token);
-      if (!p) throw new HttpError(409, "Bitte erneut versuchen.");
+      if (!p) throw new HttpError(409, uiText("Bitte erneut versuchen."));
       forget(session.id);
     }
     const correct = quiz ? isCorrect(field, value) : null;
@@ -291,7 +292,7 @@ export function registerLivePublicRoutes(pub: Hono<any>, d: { db: Db; rateLimite
     if (quiz) {
       // Beim Quiz zählt die erste Antwort.
       const inserted = await db.insert(schema.liveAnswers).values({ id: newId(), sessionId: session.id, participantId: p.id, fieldId: field.id, value, correct, points }).onConflictDoNothing().returning({ id: schema.liveAnswers.id });
-      if (!inserted.length) throw new HttpError(409, "Du hast diese Frage schon beantwortet.");
+      if (!inserted.length) throw new HttpError(409, uiText("Du hast diese Frage schon beantwortet."));
     } else {
       await db
         .insert(schema.liveAnswers)
@@ -307,7 +308,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
 
   const sessionOf = async (form: Form, sid: string) => {
     const [s] = await db.select().from(schema.liveSessions).where(and(eq(schema.liveSessions.id, sid), eq(schema.liveSessions.formId, form.id)));
-    if (!s) throw new HttpError(404, "Sitzung nicht gefunden");
+    if (!s) throw new HttpError(404, uiText("Sitzung nicht gefunden"));
     return s;
   };
 
@@ -358,10 +359,10 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
 
   admin.post("/forms/:id/live/start", async (c) => {
     const form = await formFor(c, "responses");
-    if (!form.publishedVersionId || form.status !== "live") throw new HttpError(409, "Bitte das Formular zuerst veröffentlichen.");
+    if (!form.publishedVersionId || form.status !== "live") throw new HttpError(409, uiText("Bitte das Formular zuerst veröffentlichen."));
     const def = await versionDef(db, form.publishedVersionId);
-    if (!isLiveEnabled(def)) throw new HttpError(409, "Die Live-Abstimmung ist in den Einstellungen nicht eingeschaltet.");
-    if (!liveQuestions(def).length) throw new HttpError(409, "Das Formular hat keine Fragen, die live gestellt werden können.");
+    if (!isLiveEnabled(def)) throw new HttpError(409, uiText("Die Live-Abstimmung ist in den Einstellungen nicht eingeschaltet."));
+    if (!liveQuestions(def).length) throw new HttpError(409, uiText("Das Formular hat keine Fragen, die live gestellt werden können."));
     const now = new Date();
     await db.update(schema.liveSessions).set({ status: "ended", endedAt: now }).where(and(eq(schema.liveSessions.formId, form.id), ne(schema.liveSessions.status, "ended")));
     const id = newId();
@@ -376,7 +377,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
     const form = await formFor(c, "responses");
     const s = await sessionOf(form, c.req.param("sid"));
     const body = z.object({ action: z.enum(["next", "prev", "goto", "reveal", "hide", "end", "reopen", "view"]), index: z.number().int().min(-1).optional(), view: z.enum(["show", "blur", "hide"]).optional() }).safeParse(await d.json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const def = await versionDef(db, s.versionId);
     const total = liveQuestions(def).length;
     const now = new Date();
@@ -407,7 +408,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
         patch = { status: "ended", endedAt: now };
         break;
       case "view":
-        if (!body.data.view) throw new HttpError(400, "Ansicht fehlt");
+        if (!body.data.view) throw new HttpError(400, uiText("Ansicht fehlt"));
         patch = { resultsView: body.data.view };
         break;
       case "reopen":
@@ -425,7 +426,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
     const form = await formFor(c, "responses");
     const s = await sessionOf(form, c.req.param("sid"));
     const body = z.object({ answerIds: z.array(z.string().max(64)).min(1).max(200), approved: z.boolean() }).safeParse(await d.json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     await db.update(schema.liveAnswers).set({ approved: body.data.approved }).where(and(eq(schema.liveAnswers.sessionId, s.id), inArray(schema.liveAnswers.id, body.data.answerIds)));
     return c.json({ ok: true });
   });
@@ -435,7 +436,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
     const form = await formFor(c, "responses");
     const s = await sessionOf(form, c.req.param("sid"));
     const fieldId = z.string().max(64).safeParse((await d.json(c) as { fieldId?: unknown })?.fieldId);
-    if (!fieldId.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!fieldId.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     await db.update(schema.liveAnswers).set({ approved: true }).where(and(eq(schema.liveAnswers.sessionId, s.id), eq(schema.liveAnswers.fieldId, fieldId.data), isNull(schema.liveAnswers.approved)));
     return c.json({ ok: true });
   });
@@ -465,7 +466,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
     }
     const esc = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
     const plain = (s: string) => s.replace(/\*\*|\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
-    const head = [quiz ? "Spitzname" : "Person", ...qs.map((q) => plain(q.label)), ...(quiz ? ["Punkte"] : [])];
+    const head = [quiz ? uiText("Spitzname") : uiText("Person"), ...qs.map((q) => plain(q.label)), ...(quiz ? [uiText("Punkte")] : [])];
     const lines = people
       .filter((p) => byP.has(p.id) || quiz)
       .map((p, i) => {
@@ -475,7 +476,7 @@ export function registerLiveAdminRoutes(admin: Hono<Env>, d: { db: Db; formFor: 
           return a ? formatAnswer(q, a.value) : "";
         });
         const points = [...mine.values()].reduce((sum, a) => sum + a.points, 0);
-        return [quiz ? p.nickname : `Person ${i + 1}`, ...cells, ...(quiz ? [String(points)] : [])];
+        return [quiz ? p.nickname : uiText("Person {0}", i + 1), ...cells, ...(quiz ? [String(points)] : [])];
       });
     const csv = "﻿" + [head, ...lines].map((r) => r.map((x) => esc(String(x))).join(";")).join("\r\n");
     c.header("Content-Type", "text/csv; charset=utf-8");

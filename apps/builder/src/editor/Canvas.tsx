@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useRef, useState } from "react";
@@ -33,15 +34,15 @@ function PageSection({ def, pageIndex }: { def: FormDefinition; pageIndex: numbe
   const openPage = () => select({ kind: "page", id: page.id });
 
   return (
-    <section aria-label={page.title ?? `Seite ${pageIndex + 1}`} data-page-id={page.id} className="relative">
+    <section aria-label={page.title ?? uiText("Seite {0}", pageIndex + 1)} data-page-id={page.id} className="relative">
       {showHeader && (
         <div className={`-mx-3 mb-2 rounded-lg px-3 py-2 ${pageSelected ? "bg-fobu-tint/60 ring-1 ring-fobu/40" : ""}`} onClick={openPage}>
           <div className="flex items-center gap-2">
-            {multi && <span className="shrink-0 rounded bg-ink px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">Seite {pageIndex + 1}</span>}
+            {multi && <span className="shrink-0 rounded bg-ink px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">{uiText("Seite")} {pageIndex + 1}</span>}
             <input
               className="ghost-input text-lg font-bold"
-              aria-label={`Titel von Seite ${pageIndex + 1}`}
-              placeholder="Seitentitel (optional)"
+              aria-label={uiText("Titel von Seite {0}", pageIndex + 1)}
+              placeholder={uiText("Seitentitel (optional)")}
               value={page.title ?? ""}
               onChange={(e) =>
                 change((d) => {
@@ -50,15 +51,15 @@ function PageSection({ def, pageIndex }: { def: FormDefinition; pageIndex: numbe
               }
             />
             {page.rules.length > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-warn-tint px-1.5 py-0.5 text-[11px] font-semibold text-warn" title="Diese Seite hat Regeln">
-                <GitBranch size={12} aria-hidden="true" /> {page.rules.length} Regel{page.rules.length === 1 ? "" : "n"}
+              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-warn-tint px-1.5 py-0.5 text-[11px] font-semibold text-warn" title={uiText("Diese Seite hat Regeln")}>
+                <GitBranch size={12} aria-hidden="true" /> {page.rules.length} {uiText("Regel")}{page.rules.length === 1 ? "" : "n"}
               </span>
             )}
             <button
               type="button"
               className={`icon-btn shrink-0 ${pageSelected ? "text-fobu" : ""}`}
-              aria-label={`Einstellungen von Seite ${pageIndex + 1}`}
-              title="Seiteneinstellungen: Titel, Einleitung, Regeln"
+              aria-label={uiText("Einstellungen von Seite {0}", pageIndex + 1)}
+              title={uiText("Seiteneinstellungen: Titel, Einleitung, Regeln")}
               onClick={(e) => {
                 e.stopPropagation();
                 openPage();
@@ -70,8 +71,8 @@ function PageSection({ def, pageIndex }: { def: FormDefinition; pageIndex: numbe
               <button
                 type="button"
                 className="icon-btn shrink-0 hover:text-danger"
-                aria-label={`Seite ${pageIndex + 1} entfernen (Inhalte bleiben erhalten)`}
-                title="Seite entfernen – Inhalte wandern auf die vorige Seite"
+                aria-label={uiText("Seite {0} entfernen (Inhalte bleiben erhalten)", pageIndex + 1)}
+                title={uiText("Seite entfernen – Inhalte wandern auf die vorige Seite")}
                 onClick={(e) => {
                   e.stopPropagation();
                   change((d) => ops.removePage(d, page.id));
@@ -82,7 +83,7 @@ function PageSection({ def, pageIndex }: { def: FormDefinition; pageIndex: numbe
             )}
           </div>
           {page.description && (
-            <p className="mt-1 line-clamp-2 whitespace-pre-line text-sm text-ink-soft" title="Einleitung – in den Seiteneinstellungen bearbeiten">
+            <p className="mt-1 line-clamp-2 whitespace-pre-line text-sm text-ink-soft" title={uiText("Einleitung – in den Seiteneinstellungen bearbeiten")}>
               {page.description}
             </p>
           )}
@@ -131,8 +132,8 @@ export function Canvas() {
       <article className="rounded-[var(--radius-card)] bg-paper px-6 py-8 shadow-[var(--shadow-paper)] sm:px-12 sm:py-10">
         <input
           className="ghost-input mb-6 text-3xl font-bold tracking-tight"
-          aria-label="Formulartitel"
-          placeholder="Formulartitel"
+          aria-label={uiText("Formulartitel")}
+          placeholder={uiText("Formulartitel")}
           value={def.title}
           onChange={(e) =>
             change((d) => {
@@ -159,16 +160,16 @@ export function Canvas() {
             select({ kind: "page", id });
           }}
         >
-          <FilePlus size={16} /> Neue Seite
+          <FilePlus size={16} /> {uiText("Neue Seite")}
         </button>
         <button type="button" className="btn-ghost mt-6 text-mute" onClick={() => setLibraryOpen(true)}>
-          <Library size={16} /> Aus Bausteinbibliothek
+          <Library size={16} /> {uiText("Aus Bausteinbibliothek")}
         </button>
       </article>
 
-      <section aria-label="Endseiten" className="mt-8">
+      <section aria-label={uiText("Endseiten")} className="mt-8">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-soft">
-          <Flag size={15} aria-hidden="true" /> Nach dem Absenden
+          <Flag size={15} aria-hidden="true" /> {uiText("Nach dem Absenden")}
         </h2>
         <div className="space-y-3">
           {def.endings.map((e, i) => {
@@ -182,12 +183,12 @@ export function Canvas() {
                 onFocusCapture={() => !sel && select({ kind: "ending", id: e.id })}
               >
                 <div className="mb-1 text-[11px] font-semibold text-mute">
-                  Endseite {i + 1}
-                  {isDefault && def.endings.length > 1 ? " · Standard" : ""}
-                  {e.redirectUrl ? " · mit Weiterleitung" : ""}
+                  {uiText("Endseite")} {i + 1}
+                  {isDefault && def.endings.length > 1 ? (" " + uiText("· Standard")) : ""}
+                  {e.redirectUrl ? (" " + uiText("· mit Weiterleitung")) : ""}
                 </div>
                 <EndingTitle
-                  label={`Titel der Endseite ${i + 1}`}
+                  label={uiText("Titel der Endseite {0}", i + 1)}
                   value={e.title}
                   active={!!sel}
                   onChange={(v) =>
@@ -198,8 +199,8 @@ export function Canvas() {
                 />
                 <RichTextEditor
                   className="mt-1 text-[15px] text-ink-soft"
-                  label={`Text der Endseite ${i + 1}`}
-                  placeholder="Text (optional) – „Antwort einsetzen“ übernimmt Angaben, z. B. den Vornamen"
+                  label={uiText("Text der Endseite {0}", i + 1)}
+                  placeholder={uiText("Text (optional) – „Antwort einsetzen“ übernimmt Angaben, z. B. den Vornamen")}
                   value={e.body ?? ""}
                   onChange={(v) =>
                     change((d) => {
@@ -222,7 +223,7 @@ export function Canvas() {
             select({ kind: "ending", id });
           }}
         >
-          <Plus size={16} /> Weitere Endseite (z. B. für Quiz-Ergebnisse)
+          <Plus size={16} /> {uiText("Weitere Endseite (z. B. für Quiz-Ergebnisse)")}
         </button>
       </section>
     </div>
@@ -243,7 +244,7 @@ function EndingTitle({ label, value, active, onChange }: { label: string; value:
     let last = 0;
     for (const m of value.matchAll(PLACEHOLDER_RE)) {
       parts.push(value.slice(last, m.index));
-      parts.push({ label: placeholderLabel(def, m[1]!, m[2]!) ?? `unbekannt: ${m[2]}` });
+      parts.push({ label: placeholderLabel(def, m[1]!, m[2]!) ?? uiText("unbekannt: {0}", m[2]) });
       last = m.index! + m[0].length;
     }
     parts.push(value.slice(last));
@@ -251,7 +252,7 @@ function EndingTitle({ label, value, active, onChange }: { label: string; value:
       <div
         role="button"
         tabIndex={0}
-        aria-label={`${label}: ${readablePlaceholders(def, value)} – bearbeiten`}
+        aria-label={uiText("{0}: {1} – bearbeiten", label, readablePlaceholders(def, value))}
         className="ghost-input cursor-text text-xl font-bold"
         onClick={() => setEditing(true)}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setEditing(true))}

@@ -56,7 +56,7 @@ export function ManageView() {
   }, []);
 
   const vars = useMemo(() => (data ? themeToCssVars(data.theme) : {}), [data]);
-  const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(document.documentElement.lang === "en" ? "en-GB" : "de-DE", { dateStyle: "long", timeStyle: "short" });
 
   const cancel = async () => {
     setBusy(true);

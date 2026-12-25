@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import ExcelJS from "exceljs";
 import { and, eq } from "drizzle-orm";
 import type { Field, GroupSubField } from "@fobu/schema";
@@ -6,7 +7,7 @@ import { type Db, schema } from "./db/client";
 import type { Writable } from "node:stream";
 import { exportColumns, submissionBatches } from "./services";
 
-const STATUS: Record<string, string> = { confirmed: "bestätigt", waitlist: "Warteliste", cancelled: "storniert" };
+const STATUS: Record<string, string> = { get confirmed() { return uiText("bestätigt"); }, get waitlist() { return uiText("Warteliste"); }, get cancelled() { return uiText("storniert"); } };
 const plain = (s: string) => s.replace(/\{\{[^}]*\}\}/g, "…").replace(/\*\*|\*/g, "");
 
 /** Excel-Zeitwerte sind „lokale“ Zeiten ohne Zone – daher Berliner Wanduhrzeit als UTC-Datum ablegen. */
@@ -52,24 +53,24 @@ export async function exportXlsx(db: Db, form: { id: string; title: string }, ou
     .from(schema.payments)
     .where(eq(schema.payments.formId, form.id));
   const pays = new Map(payRows.map((p) => [p.submissionId, p]));
-  const PAY: Record<string, string> = { open: "offen", pending: "wird bestätigt", paid: "bezahlt", failed: "fehlgeschlagen", canceled: "abgebrochen", expired: "abgelaufen", refunded: "erstattet", partially_refunded: "teilweise erstattet" };
+  const PAY: Record<string, string> = { open: "offen", pending: uiText("wird bestätigt"), paid: "bezahlt", failed: "fehlgeschlagen", canceled: "abgebrochen", expired: "abgelaufen", refunded: "erstattet", partially_refunded: uiText("teilweise erstattet") };
 
   const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: out, useStyles: true, useSharedStrings: false });
   wb.creator = "Fobu";
   wb.created = new Date();
-  const ws = wb.addWorksheet("Antworten", { views: [{ state: "frozen", ySplit: 1, xSplit: 0 }] });
+  const ws = wb.addWorksheet(uiText("Antworten"), { views: [{ state: "frozen", ySplit: 1, xSplit: 0 }] });
 
   const columns: Array<Partial<ExcelJS.Column> & { header: string }> = [
-    { header: "Eingereicht am", key: "_at", width: 18, style: { numFmt: "dd.mm.yyyy hh:mm" } },
-    { header: "Status", key: "_status", width: 12 },
-    { header: "Schlagwörter", key: "_tags", width: 18 },
-    { header: "Eingecheckt", key: "_checkin", width: 18, style: { numFmt: "dd.mm.yyyy hh:mm" } },
+    { header: uiText("Eingereicht am"), key: "_at", width: 18, style: { numFmt: "dd.mm.yyyy hh:mm" } },
+    { header: uiText("Status"), key: "_status", width: 12 },
+    { header: uiText("Schlagwörter"), key: "_tags", width: 18 },
+    { header: uiText("Eingecheckt"), key: "_checkin", width: 18, style: { numFmt: "dd.mm.yyyy hh:mm" } },
     ...(payRows.length
       ? [
-          { header: "Zahlung", key: "_pay", width: 16 },
-          { header: "Betrag", key: "_amount", width: 12, style: { numFmt: '#,##0.00 "€"' } },
-          { header: "Erstattet", key: "_refunded", width: 12, style: { numFmt: '#,##0.00 "€"' } },
-          { header: "Verwendungszweck", key: "_ref", width: 16 },
+          { header: uiText("Zahlung"), key: "_pay", width: 16 },
+          { header: uiText("Betrag"), key: "_amount", width: 12, style: { numFmt: '#,##0.00 "€"' } },
+          { header: uiText("Erstattet"), key: "_refunded", width: 12, style: { numFmt: '#,##0.00 "€"' } },
+          { header: uiText("Verwendungszweck"), key: "_ref", width: 16 },
         ]
       : []),
     ...cols.fields.flatMap((f) => {
@@ -92,7 +93,7 @@ export async function exportXlsx(db: Db, form: { id: string; title: string }, ou
       ];
     }),
     ...cols.hidden.map((h) => ({ header: `URL: ${h}`, key: `h:${h}`, width: 16 })),
-    ...cols.vars.map((v) => ({ header: `Variable: ${v}`, key: `v:${v}`, width: 14 })),
+    ...cols.vars.map((v) => ({ header: uiText("Variable: {0}", v), key: `v:${v}`, width: 14 })),
     { header: "ID", key: "_id", width: 24 },
   ];
   ws.columns = columns;
@@ -143,21 +144,21 @@ export async function exportXlsx(db: Db, form: { id: string; title: string }, ou
   ws.commit();
 
   // Wiederholbare Gruppen zusätzlich als eigenes Blatt: eine Zeile je Eintrag (z. B. je Kind) – filter- und zählbar.
-  const names = new Set(["Antworten", "Info"]);
+  const names = new Set([uiText("Antworten"), uiText("Info")]);
   for (const col of cols.columns) {
     if (col.field.type !== "group") continue;
     const versions = Object.entries(col.byVersion);
     // Unterfragen über alle Fassungen (neueste zuerst), stabil nach ID
     const subs = new Map<string, GroupSubField>();
     for (const f of [col.field, ...versions.map(([, f]) => f)]) if (f.type === "group") for (const s of f.fields) if (!subs.has(s.id)) subs.set(s.id, s);
-    const base = plain(col.label).replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Gruppe";
+    const base = plain(col.label).replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || uiText("Gruppe");
     const name = names.has(base) ? `${base.slice(0, 25)} ${names.size + 1}` : base;
     names.add(name);
     const gs = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1, xSplit: 0 }] });
     gs.columns = [
-      { header: "Antwort-ID", key: "_id", width: 24 },
-      { header: "Eingereicht am", key: "_at", width: 18, style: { numFmt: "dd.mm.yyyy hh:mm" } },
-      { header: "Nr.", key: "_n", width: 6 },
+      { header: uiText("Antwort-ID"), key: "_id", width: 24 },
+      { header: uiText("Eingereicht am"), key: "_at", width: 18, style: { numFmt: "dd.mm.yyyy hh:mm" } },
+      { header: uiText("Nr."), key: "_n", width: 6 },
       ...[...subs.values()].map((s) => ({ header: plain(s.label).slice(0, 250), key: `s:${s.id}`, width: Math.min(40, Math.max(12, plain(s.label).length * 0.9)), ...(NUMFMT[s.type] ? { style: { numFmt: NUMFMT[s.type]! } } : {}) })),
     ];
     gs.getRow(1).font = { bold: true };
@@ -182,19 +183,19 @@ export async function exportXlsx(db: Db, form: { id: string; title: string }, ou
     gs.commit();
   }
 
-  const info = wb.addWorksheet("Info");
+  const info = wb.addWorksheet(uiText("Info"));
   info.getColumn(1).width = 16;
   info.getColumn(2).width = 60;
   const infoRows: Array<[string, ExcelJS.CellValue]> = [
-    ["Formular", form.title],
-    ["Exportiert am", berlinWallclock(new Date())],
-    ["Antworten", total],
-    ["Hinweis", "Zeiten in deutscher Zeit (Europe/Berlin). Enthält personenbezogene Daten – vertraulich behandeln."],
+    [uiText("Formular"), form.title],
+    [uiText("Exportiert am"), berlinWallclock(new Date())],
+    [uiText("Antworten"), total],
+    [uiText("Hinweis"), uiText("Zeiten in deutscher Zeit (Europe/Berlin). Enthält personenbezogene Daten – vertraulich behandeln.")],
   ];
   infoRows.forEach((values, i) => {
     const row = info.addRow(values);
     row.getCell(1).font = { bold: true };
-    if (i === 1) row.getCell(2).numFmt = "dd.mm.yyyy hh:mm";
+    if (i === 1) row.getCell(2).numFmt = uiText("dd.mm.yyyy hh:mm");
     row.commit();
   });
   info.commit();
@@ -213,7 +214,7 @@ export async function readTable(name: string, bytes: Buffer): Promise<string[][]
     try {
       await wb.xlsx.load(bytes as unknown as ArrayBuffer);
     } catch {
-      throw new Error("Die Excel-Datei lässt sich nicht lesen (bitte als .xlsx speichern).");
+      throw new Error(uiText("Die Excel-Datei lässt sich nicht lesen (bitte als .xlsx speichern)."));
     }
     const ws = wb.worksheets[0];
     if (!ws) return [];
@@ -225,7 +226,7 @@ export async function readTable(name: string, bytes: Buffer): Promise<string[][]
     });
     return rows;
   }
-  if (lower.endsWith(".xls")) throw new Error("Alte Excel-Dateien (.xls) bitte als .xlsx oder CSV speichern.");
+  if (lower.endsWith(".xls")) throw new Error(uiText("Alte Excel-Dateien (.xls) bitte als .xlsx oder CSV speichern."));
   const text = bytes.toString("utf8").replace(/^﻿/, "");
   const first = text.split(/\r?\n/, 1)[0] ?? "";
   const delim = ["\t", ";", ","].map((d) => [d, first.split(d).length] as const).sort((a, b) => b[1] - a[1])[0]![0];

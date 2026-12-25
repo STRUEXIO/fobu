@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { Plus, Trash2 } from "lucide-react";
 import type { Draft } from "immer";
 import { type Rule } from "@fobu/schema";
@@ -29,17 +30,17 @@ export function PageInspector({ pageId }: { pageId: string }) {
     }, `rule:${page.rules[ri]!.id}`);
 
   return (
-    <Panel title={`Seite ${pageIndex + 1}`} onClose={() => select(null)}>
-      <Section title="Seite">
-        <TextInput label="Titel" value={page.title} onChange={(v) => change((d) => void (d.pages[pageIndex]!.title = v), `pagetitle:${pageId}`)} />
+    <Panel title={uiText("Seite {0}", pageIndex + 1)} onClose={() => select(null)}>
+      <Section title={uiText("Seite")}>
+        <TextInput label={uiText("Titel")} value={page.title} onChange={(v) => change((d) => void (d.pages[pageIndex]!.title = v), `pagetitle:${pageId}`)} />
         <label className="block">
-          <span className="label">Einleitung</span>
+          <span className="label">{uiText("Einleitung")}</span>
           <textarea className="input h-20 py-2" value={page.description ?? ""} onChange={(e) => change((d) => void (d.pages[pageIndex]!.description = e.target.value || undefined), `pagedesc:${pageId}`)} />
         </label>
-        <SaveToLibrary key={page.id} kind="page" title={page.title} blocks={page.blocks} defaultName={page.title ?? `${def.title} – Seite ${pageIndex + 1}`} />
+        <SaveToLibrary key={page.id} kind="page" title={page.title} blocks={page.blocks} defaultName={page.title ?? uiText("{0} – Seite {1}", def.title, pageIndex + 1)} />
       </Section>
-      <Section title="Nach dieser Seite">
-        <p className="text-xs text-mute">Regeln laufen der Reihe nach. Variablen werden in jeder passenden Regel gesetzt; der erste passende Sprung gewinnt.</p>
+      <Section title={uiText("Nach dieser Seite")}>
+        <p className="text-xs text-mute">{uiText("Regeln laufen der Reihe nach. Variablen werden in jeder passenden Regel gesetzt; der erste passende Sprung gewinnt.")}</p>
         {page.rules.map((rule, ri) => {
           const jump = rule.actions.find((a) => a.type === "jump");
           const setVar = rule.actions.find((a) => a.type === "set_variable");
@@ -55,20 +56,20 @@ export function PageInspector({ pageId }: { pageId: string }) {
           return (
             <div key={rule.id} className="space-y-2 rounded-lg border border-line p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold">Regel {ri + 1}</span>
-                <button className="icon-btn size-7" aria-label={`Regel ${ri + 1} entfernen`} onClick={() => change((d) => void d.pages[pageIndex]!.rules.splice(ri, 1))}>
+                <span className="text-xs font-bold">{uiText("Regel")} {ri + 1}</span>
+                <button className="icon-btn size-7" aria-label={uiText("Regel {0} entfernen", ri + 1)} onClick={() => change((d) => void d.pages[pageIndex]!.rules.splice(ri, 1))}>
                   <Trash2 size={14} />
                 </button>
               </div>
-              <span className="label">Wenn</span>
+              <span className="label">{uiText("Wenn")}</span>
               <ConditionEditor
                 value={rule.when}
                 sources={{ def, fields }}
-                emptyLabel="Immer."
+                emptyLabel={uiText("Immer.")}
                 onChange={(c) => updateRule(ri, (r) => void (c ? (r.when = c) : delete r.when))}
               />
               <label className="block">
-                <span className="label">Dann springe zu</span>
+                <span className="label">{uiText("Dann springe zu")}</span>
                 <select
                   className="input"
                   value={target}
@@ -81,16 +82,16 @@ export function PageInspector({ pageId }: { pageId: string }) {
                     })
                   }
                 >
-                  <option value="">– nächste Seite –</option>
+                  <option value="">{uiText("– nächste Seite –")}</option>
                   {later.map((p) => (
                     <option key={p.id} value={`page:${p.id}`}>
-                      Seite {def.pages.indexOf(p) + 1}
+                      {uiText("Seite")} {def.pages.indexOf(p) + 1}
                       {p.title ? ` – ${p.title}` : ""}
                     </option>
                   ))}
                   {def.endings.map((e, i) => (
                     <option key={e.id} value={`ending:${e.id}`}>
-                      Endseite {i + 1} – {e.title}
+                      {uiText("Endseite")} {i + 1} – {e.title}
                     </option>
                   ))}
                 </select>
@@ -99,7 +100,7 @@ export function PageInspector({ pageId }: { pageId: string }) {
                 <div className="grid grid-cols-[auto_1fr] items-center gap-2">
                   <select
                     className="input h-8 w-28"
-                    aria-label="Variable setzen"
+                    aria-label={uiText("Variable setzen")}
                     value={setVar?.type === "set_variable" ? setVar.variable : ""}
                     onChange={(e) =>
                       updateRule(ri, (r) => {
@@ -108,7 +109,7 @@ export function PageInspector({ pageId }: { pageId: string }) {
                       })
                     }
                   >
-                    <option value="">Variable …</option>
+                    <option value="">{uiText("Variable …")}</option>
                     {varNames.map((n) => (
                       <option key={n} value={n}>
                         {n} =
@@ -118,7 +119,7 @@ export function PageInspector({ pageId }: { pageId: string }) {
                   {setVar?.type === "set_variable" && (
                     <input
                       className={`input h-8 font-mono text-xs ${exprError ? "border-danger" : ""}`}
-                      aria-label="Formel"
+                      aria-label={uiText("Formel")}
                       value={setVar.expression}
                       onChange={(e) =>
                         updateRule(ri, (r) => {
@@ -145,7 +146,7 @@ export function PageInspector({ pageId }: { pageId: string }) {
             })
           }
         >
-          <Plus size={14} /> Regel hinzufügen
+          <Plus size={14} /> {uiText("Regel hinzufügen")}
         </button>
       </Section>
     </Panel>
@@ -162,17 +163,17 @@ export function EndingInspector({ endingId }: { endingId: string }) {
   if (!ending) return null;
   const isDefault = (def.defaultEndingId ?? def.endings[0]!.id) === endingId;
   return (
-    <Panel title={`Endseite ${i + 1}`} onClose={() => select(null)}>
-      <Section title="Verhalten">
-        <Toggle label="Standard-Endseite" hint="Wird gezeigt, wenn keine Regel eine andere wählt" checked={isDefault} onChange={(v) => v && change((d) => void (d.defaultEndingId = endingId))} />
+    <Panel title={uiText("Endseite {0}", i + 1)} onClose={() => select(null)}>
+      <Section title={uiText("Verhalten")}>
+        <Toggle label={uiText("Standard-Endseite")} hint={uiText("Wird gezeigt, wenn keine Regel eine andere wählt")} checked={isDefault} onChange={(v) => v && change((d) => void (d.defaultEndingId = endingId))} />
         <TextInput
-          label="Weiterleitung nach Abschluss"
+          label={uiText("Weiterleitung nach Abschluss")}
           value={ending.redirectUrl}
           placeholder="https://…"
-          hint="Platzhalter möglich, z. B. ?name={{field:vorname}}"
+          hint={uiText("Platzhalter möglich, z. B. ?name={{field:vorname}}")}
           onChange={(v) => change((d) => void (v ? (d.endings[i]!.redirectUrl = v) : delete d.endings[i]!.redirectUrl), `redir:${endingId}`)}
         />
-        {ending.redirectUrl && <TextInput label="Beschriftung des Links" value={ending.buttonLabel} onChange={(v) => change((d) => void (v ? (d.endings[i]!.buttonLabel = v) : delete d.endings[i]!.buttonLabel))} />}
+        {ending.redirectUrl && <TextInput label={uiText("Beschriftung des Links")} value={ending.buttonLabel} onChange={(v) => change((d) => void (v ? (d.endings[i]!.buttonLabel = v) : delete d.endings[i]!.buttonLabel))} />}
       </Section>
       {def.endings.length > 1 && (
         <div className="p-4">
@@ -183,7 +184,7 @@ export function EndingInspector({ endingId }: { endingId: string }) {
               select(null);
             }}
           >
-            <Trash2 size={15} /> Endseite löschen
+            <Trash2 size={15} /> {uiText("Endseite löschen")}
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { createHash, createPublicKey, type JsonWebKey, randomBytes, verify as cryptoVerify } from "node:crypto";
 
 /*
@@ -26,7 +27,7 @@ async function getJson(f: typeof fetch, url: string, what: string): Promise<unkn
   try {
     res = await f(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
   } catch (e) {
-    throw new OidcError(`${what} nicht erreichbar (${e instanceof Error ? e.message : String(e)})`);
+    throw new OidcError(uiText("{0} nicht erreichbar ({1})", what, e instanceof Error ? e.message : String(e)));
   }
   if (!res.ok) throw new OidcError(`${what}: HTTP ${res.status}`);
   return res.json();
@@ -38,8 +39,8 @@ export async function discover(f: typeof fetch, issuer: string, fresh = false): 
   const hit = discoveryCache.get(key);
   if (!fresh && hit && Date.now() - hit.at < 10 * 60_000) return hit.d;
   const d = (await getJson(f, `${key}/.well-known/openid-configuration`, "Anbieter")) as Discovery;
-  if (!d?.authorization_endpoint || !d.token_endpoint || !d.jwks_uri) throw new OidcError("Die Adresse liefert keine gültige OpenID-Connect-Konfiguration.");
-  if (trimSlash(d.issuer ?? "") !== key) throw new OidcError(`Aussteller passt nicht: erwartet ${key}, gemeldet ${d.issuer}`);
+  if (!d?.authorization_endpoint || !d.token_endpoint || !d.jwks_uri) throw new OidcError(uiText("Die Adresse liefert keine gültige OpenID-Connect-Konfiguration."));
+  if (trimSlash(d.issuer ?? "") !== key) throw new OidcError(uiText("Aussteller passt nicht: erwartet {0}, gemeldet {1}", key, d.issuer));
   discoveryCache.set(key, { at: Date.now(), d });
   return d;
 }
@@ -70,10 +71,10 @@ export type Claims = Record<string, unknown> & { sub: string; iss: string; aud: 
 /** ID-Token prüfen und Claims liefern. */
 export async function verifyIdToken(f: typeof fetch, token: string, opts: { discovery: Discovery; clientId: string; nonce: string; now?: number }): Promise<Claims> {
   const [h, p, s] = token.split(".");
-  if (!h || !p || !s) throw new OidcError("ID-Token hat kein gültiges Format.");
+  if (!h || !p || !s) throw new OidcError(uiText("ID-Token hat kein gültiges Format."));
   const header = JSON.parse(Buffer.from(h, "base64url").toString("utf8")) as { alg?: string; kid?: string };
   const alg = ALGS[header.alg ?? ""];
-  if (!alg) throw new OidcError(`Signaturverfahren ${header.alg} wird nicht unterstützt.`);
+  if (!alg) throw new OidcError(uiText("Signaturverfahren {0} wird nicht unterstützt.", header.alg));
   const pick = (keys: Array<JsonWebKey & { kid?: string; use?: string }>) => keys.find((k) => (header.kid ? k.kid === header.kid : true) && (!k.use || k.use === "sig"));
   const check = (jwk: JsonWebKey) => {
     const key = createPublicKey({ key: jwk, format: "jwk" });
@@ -84,20 +85,20 @@ export async function verifyIdToken(f: typeof fetch, token: string, opts: { disc
   // Schlüsselwechsel beim Anbieter: einmal frisch laden und erneut prüfen
   if (!ok) {
     jwk = pick(await jwks(f, opts.discovery.jwks_uri, true));
-    if (!jwk) throw new OidcError("Kein passender Schlüssel des Anbieters gefunden.");
+    if (!jwk) throw new OidcError(uiText("Kein passender Schlüssel des Anbieters gefunden."));
     ok = check(jwk);
   }
-  if (!ok) throw new OidcError("Signatur des ID-Tokens ist ungültig.");
+  if (!ok) throw new OidcError(uiText("Signatur des ID-Tokens ist ungültig."));
   const c = JSON.parse(Buffer.from(p, "base64url").toString("utf8")) as Claims;
   const now = Math.floor((opts.now ?? Date.now()) / 1000);
-  if (trimSlash(c.iss ?? "") !== trimSlash(opts.discovery.issuer)) throw new OidcError("ID-Token stammt von einem anderen Aussteller.");
+  if (trimSlash(c.iss ?? "") !== trimSlash(opts.discovery.issuer)) throw new OidcError(uiText("ID-Token stammt von einem anderen Aussteller."));
   const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
-  if (!aud.includes(opts.clientId)) throw new OidcError("ID-Token ist nicht für diese Anwendung ausgestellt.");
-  if (aud.length > 1 && c.azp && c.azp !== opts.clientId) throw new OidcError("ID-Token: falscher berechtigter Empfänger (azp).");
-  if (typeof c.exp !== "number" || c.exp < now - 60) throw new OidcError("ID-Token ist abgelaufen.");
-  if (typeof c.iat === "number" && c.iat > now + 300) throw new OidcError("ID-Token stammt aus der Zukunft – Uhrzeit prüfen.");
-  if (c.nonce !== opts.nonce) throw new OidcError("ID-Token gehört nicht zu dieser Anmeldung (Nonce).");
-  if (typeof c.sub !== "string" || !c.sub) throw new OidcError("ID-Token ohne Benutzerkennung.");
+  if (!aud.includes(opts.clientId)) throw new OidcError(uiText("ID-Token ist nicht für diese Anwendung ausgestellt."));
+  if (aud.length > 1 && c.azp && c.azp !== opts.clientId) throw new OidcError(uiText("ID-Token: falscher berechtigter Empfänger (azp)."));
+  if (typeof c.exp !== "number" || c.exp < now - 60) throw new OidcError(uiText("ID-Token ist abgelaufen."));
+  if (typeof c.iat === "number" && c.iat > now + 300) throw new OidcError(uiText("ID-Token stammt aus der Zukunft – Uhrzeit prüfen."));
+  if (c.nonce !== opts.nonce) throw new OidcError(uiText("ID-Token gehört nicht zu dieser Anmeldung (Nonce)."));
+  if (typeof c.sub !== "string" || !c.sub) throw new OidcError(uiText("ID-Token ohne Benutzerkennung."));
   return c;
 }
 
@@ -109,10 +110,10 @@ export async function exchangeCode(f: typeof fetch, d: Discovery, o: { clientId:
   try {
     res = await f(d.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body, signal: AbortSignal.timeout(10_000) });
   } catch (e) {
-    throw new OidcError(`Anbieter nicht erreichbar (${e instanceof Error ? e.message : String(e)})`);
+    throw new OidcError(uiText("Anbieter nicht erreichbar ({0})", e instanceof Error ? e.message : String(e)));
   }
   const json = (await res.json().catch(() => ({}))) as { id_token?: string; access_token?: string; error?: string; error_description?: string };
-  if (!res.ok || !json.id_token) throw new OidcError(`Anmeldung beim Anbieter fehlgeschlagen: ${json.error_description ?? json.error ?? `HTTP ${res.status}`}`);
+  if (!res.ok || !json.id_token) throw new OidcError(uiText("Anmeldung beim Anbieter fehlgeschlagen: {0}", json.error_description ?? json.error ?? `HTTP ${res.status}`));
   return json as { id_token: string; access_token?: string };
 }
 

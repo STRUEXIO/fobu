@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Context, Hono } from "hono";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -37,11 +38,11 @@ function mayChange(user: SessionUser, createdBy: string | null) {
 /** Gestaltung eines Pakets prüfen: gültig und ausreichend kontrastreich. */
 export function kitTheme(raw: unknown) {
   const parsed = Theme.safeParse(raw);
-  if (!parsed.success) throw new HttpError(400, "Ungültige Gestaltung");
+  if (!parsed.success) throw new HttpError(400, uiText("Ungültige Gestaltung"));
   const { brandKitId: _ignored, ...theme } = parsed.data;
   const warnings = themeContrastWarnings(parsed.data);
   if (warnings.length) {
-    const message = `Zu wenig Kontrast: ${warnings.map((w) => `${w.pair} (${w.ratio}:1, nötig ${w.required}:1)`).join(", ")}. Markenpakete müssen gut lesbar sein.`;
+    const message = uiText("Zu wenig Kontrast: {0}. Markenpakete müssen gut lesbar sein.", warnings.map((w) => uiText("{0} ({1}:1, nötig {2}:1)", w.pair, w.ratio, w.required)).join(", "));
     throw new HttpError(400, message, { ok: false, message, warnings });
   }
   return theme;
@@ -76,7 +77,7 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
 
   const kitFor = async (c: Context<Env>) => {
     const [k] = await db.select().from(schema.brandKits).where(and(eq(schema.brandKits.id, c.req.param("id")!), eq(schema.brandKits.workspaceId, c.get("user").workspaceId)));
-    if (!k) throw new HttpError(404, "Markenpaket nicht gefunden");
+    if (!k) throw new HttpError(404, uiText("Markenpaket nicht gefunden"));
     return k;
   };
 
@@ -96,9 +97,9 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
 
   admin.post("/brand-kits", async (c) => {
     const user = c.get("user");
-    if (user.cap && user.cap !== "manage" && user.cap !== "edit") throw new HttpError(403, "Keine Berechtigung");
+    if (user.cap && user.cap !== "manage" && user.cap !== "edit") throw new HttpError(403, uiText("Keine Berechtigung"));
     const body = z.object({ name: Name, theme: z.unknown() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     const theme = kitTheme(body.data.theme);
     const row = { id: newId(), workspaceId: user.workspaceId, name: body.data.name, theme, createdBy: user.id };
     await db.insert(schema.brandKits).values(row);
@@ -109,9 +110,9 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
   admin.put("/brand-kits/:id", async (c) => {
     const user = c.get("user");
     const kit = await kitFor(c);
-    if (!mayChange(user, kit.createdBy)) throw new HttpError(403, "Nur wer das Paket angelegt hat oder Admins dürfen es ändern.");
+    if (!mayChange(user, kit.createdBy)) throw new HttpError(403, uiText("Nur wer das Paket angelegt hat oder Admins dürfen es ändern."));
     const body = z.object({ name: Name.optional(), theme: z.unknown().optional(), propagate: z.boolean().optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     const theme = body.data.theme !== undefined ? kitTheme(body.data.theme) : (kit.theme as Record<string, unknown>);
     await db
       .update(schema.brandKits)
@@ -125,7 +126,7 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
   admin.delete("/brand-kits/:id", async (c) => {
     const user = c.get("user");
     const kit = await kitFor(c);
-    if (!mayChange(user, kit.createdBy)) throw new HttpError(403, "Nur wer das Paket angelegt hat oder Admins dürfen es löschen.");
+    if (!mayChange(user, kit.createdBy)) throw new HttpError(403, uiText("Nur wer das Paket angelegt hat oder Admins dürfen es löschen."));
     // Verknüpfte Formulare behalten die Gestaltung als eigene Kopie.
     await db
       .update(schema.forms)
@@ -157,13 +158,13 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
     const user = c.get("user");
     const form = await formFor(c, "edit");
     const body = z.object({ name: Name, description: z.string().max(300).default(""), replaceId: z.string().max(64).optional(), definition: z.unknown().optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     // Der Editor schickt seinen aktuellen Stand mit (auch ungespeicherte Änderungen).
     const definition = parseDefinition(body.data.definition ?? form.draft);
     if (body.data.replaceId) {
       const [t] = await db.select().from(schema.formTemplates).where(and(eq(schema.formTemplates.id, body.data.replaceId), eq(schema.formTemplates.workspaceId, user.workspaceId)));
-      if (!t) throw new HttpError(404, "Vorlage nicht gefunden");
-      if (!mayChange(user, t.createdBy)) throw new HttpError(403, "Nur wer die Vorlage angelegt hat oder Admins dürfen sie ersetzen.");
+      if (!t) throw new HttpError(404, uiText("Vorlage nicht gefunden"));
+      if (!mayChange(user, t.createdBy)) throw new HttpError(403, uiText("Nur wer die Vorlage angelegt hat oder Admins dürfen sie ersetzen."));
       await db
         .update(schema.formTemplates)
         .set({ name: body.data.name, description: body.data.description, definition, sourceFormId: form.id, updatedAt: new Date() })
@@ -180,10 +181,10 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
   admin.patch("/templates/:id", async (c) => {
     const user = c.get("user");
     const [t] = await db.select().from(schema.formTemplates).where(and(eq(schema.formTemplates.id, c.req.param("id")), eq(schema.formTemplates.workspaceId, user.workspaceId)));
-    if (!t) throw new HttpError(404, "Vorlage nicht gefunden");
-    if (!mayChange(user, t.createdBy)) throw new HttpError(403, "Keine Berechtigung");
+    if (!t) throw new HttpError(404, uiText("Vorlage nicht gefunden"));
+    if (!mayChange(user, t.createdBy)) throw new HttpError(403, uiText("Keine Berechtigung"));
     const body = z.object({ name: Name.optional(), description: z.string().max(300).optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     await db
       .update(schema.formTemplates)
       .set({ name: body.data.name ?? t.name, description: body.data.description ?? t.description, updatedAt: new Date() })
@@ -194,8 +195,8 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
   admin.delete("/templates/:id", async (c) => {
     const user = c.get("user");
     const [t] = await db.select().from(schema.formTemplates).where(and(eq(schema.formTemplates.id, c.req.param("id")), eq(schema.formTemplates.workspaceId, user.workspaceId)));
-    if (!t) throw new HttpError(404, "Vorlage nicht gefunden");
-    if (!mayChange(user, t.createdBy)) throw new HttpError(403, "Keine Berechtigung");
+    if (!t) throw new HttpError(404, uiText("Vorlage nicht gefunden"));
+    if (!mayChange(user, t.createdBy)) throw new HttpError(403, uiText("Keine Berechtigung"));
     await db.delete(schema.formTemplates).where(eq(schema.formTemplates.id, t.id));
     await audit(c, "template.delete", { type: "template", id: t.id, label: t.name });
     return c.json({ ok: true });
@@ -219,9 +220,9 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
 
   admin.post("/library", async (c) => {
     const user = c.get("user");
-    if (user.cap && user.cap !== "manage" && user.cap !== "edit") throw new HttpError(403, "Keine Berechtigung");
+    if (user.cap && user.cap !== "manage" && user.cap !== "edit") throw new HttpError(403, uiText("Keine Berechtigung"));
     const body = z.object({ name: Name, kind: z.enum(["page", "blocks"]), content: Content }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültiger Baustein");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültiger Baustein"));
     const row = { id: newId(), workspaceId: user.workspaceId, name: body.data.name, kind: body.data.kind, content: body.data.content, createdBy: user.id };
     await db.insert(schema.libraryItems).values(row);
     await audit(c, "library.create", { type: "library_item", id: row.id, label: row.name });
@@ -231,8 +232,8 @@ export function registerLibraryRoutes(admin: Hono<Env>, d: Deps) {
   admin.delete("/library/:id", async (c) => {
     const user = c.get("user");
     const [i] = await db.select().from(schema.libraryItems).where(and(eq(schema.libraryItems.id, c.req.param("id")), eq(schema.libraryItems.workspaceId, user.workspaceId)));
-    if (!i) throw new HttpError(404, "Baustein nicht gefunden");
-    if (!mayChange(user, i.createdBy)) throw new HttpError(403, "Keine Berechtigung");
+    if (!i) throw new HttpError(404, uiText("Baustein nicht gefunden"));
+    if (!mayChange(user, i.createdBy)) throw new HttpError(403, uiText("Keine Berechtigung"));
     await db.delete(schema.libraryItems).where(eq(schema.libraryItems.id, i.id));
     await audit(c, "library.delete", { type: "library_item", id: i.id, label: i.name });
     return c.json({ ok: true });

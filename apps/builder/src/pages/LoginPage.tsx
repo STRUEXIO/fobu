@@ -1,9 +1,11 @@
+import { EditorLanguagePicker, useEditorText } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { LogIn } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 
 /** Anmeldung: Anmeldedienste (z. B. Keycloak) und – sofern erlaubt – E-Mail und Passwort. */
 export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
+  const tr = useEditorText();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(() => new URLSearchParams(location.search).get("sso_fehler"));
@@ -29,10 +31,11 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
           <span className="grid size-9 place-items-center rounded-lg bg-fobu text-lg font-bold text-white">F</span>
           <span className="text-xl font-bold tracking-tight">Fobu</span>
         </div>
-        <h1 className="mb-6 text-lg font-semibold">Anmelden</h1>
+        <div className="float-right"><EditorLanguagePicker /></div>
+        <h1 className="mb-6 text-lg font-semibold">{tr("Anmelden")}</h1>
         {error && (
           <p role="alert" className="mb-4 rounded-md bg-danger-tint px-3 py-2 text-sm text-danger">
-            {error}
+            {error === "E-Mail oder Passwort ist falsch." || error === "Anmeldung fehlgeschlagen." || error === "Anmeldung fehlgeschlagen. Prüfe deine Verbindung." ? tr(error) : error}
           </p>
         )}
         {providers.length > 0 && (
@@ -46,8 +49,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
         )}
         {adminsOnly && !showPassword && (
           <button type="button" className="text-sm text-mute underline" onClick={() => setShowPassword(true)}>
-            Anmeldung mit Passwort (nur Administratoren)
-          </button>
+            {tr("Anmeldung mit Passwort (nur Administratoren)")}</button>
         )}
         {passwordVisible && (
           <form
@@ -65,17 +67,15 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
               }
             }}
           >
-            {providers.length > 0 && <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-mute">oder mit Passwort</p>}
+            {providers.length > 0 && <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-mute">{tr("oder mit Passwort")}</p>}
             <label className="label" htmlFor="email">
-              E-Mail
-            </label>
+              {tr("E-Mail")}</label>
             <input id="email" className="input mb-4" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
             <label className="label" htmlFor="password">
-              Passwort
-            </label>
+              {tr("Passwort")}</label>
             <input id="password" className="input mb-6" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <button className={`${providers.length ? "btn-outline" : "btn-primary"} w-full`} disabled={busy}>
-              {busy ? "Wird angemeldet …" : "Anmelden"}
+              {busy ? tr("Wird angemeldet …") : tr("Anmelden")}
             </button>
           </form>
         )}

@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { limiter, ttlCache } from "../limiter";
 import { type Context, Hono } from "hono";
@@ -60,7 +61,7 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
     const idx = indexForm(def);
     // Segmente nur über Auswahlantworten – mit Freitext/E-Mail ließe sich sonst prüfen, ob eine bestimmte Person geantwortet hat.
     const segField = q.field ? idx.fieldById.get(q.field) : undefined;
-    if (q.field && q.value !== undefined && (!segField || !("choices" in segField || segField.type === "yes_no"))) throw new HttpError(400, "Segmente gehen nur nach Auswahlfragen.");
+    if (q.field && q.value !== undefined && (!segField || !("choices" in segField || segField.type === "yes_no"))) throw new HttpError(400, uiText("Segmente gehen nur nach Auswahlfragen."));
     const matches = (r: { answers: Record<string, unknown>; hidden: Record<string, string> }, field: string | undefined, value: string | undefined, hidden: string | undefined, hvalue: string | undefined) => {
       if (hidden && hvalue !== undefined && r.hidden[hidden] !== hvalue) return false;
       const f = field ? idx.fieldById.get(field) : undefined;
@@ -110,9 +111,9 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
   function registerPublic(pub: Hono<Env>) {
     /* Geteilte Ergebnisse (nur Zusammenfassungen, keine Einzelantworten) */
     const loadShare = async (token: string) => {
-      if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) throw new HttpError(404, "Link ungültig");
+      if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) throw new HttpError(404, uiText("Link ungültig"));
       const [share] = await db.select().from(schema.resultShares).where(eq(schema.resultShares.token, token)).limit(1);
-      if (!share || (share.expiresAt && share.expiresAt < new Date())) throw new HttpError(404, "Dieser Ergebnis-Link ist ungültig oder abgelaufen.");
+      if (!share || (share.expiresAt && share.expiresAt < new Date())) throw new HttpError(404, uiText("Dieser Ergebnis-Link ist ungültig oder abgelaufen."));
       return share;
     };
 
@@ -142,7 +143,7 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
     pub.post("/results/:token/unlock", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
       const share = await loadShare(c.req.param("token"));
       const pw = ((await json(c)) as { password?: unknown })?.password;
-      if (share.passwordHash && (typeof pw !== "string" || !(await verifyPassword(pw, share.passwordHash)))) throw new HttpError(403, "Das Passwort stimmt nicht.");
+      if (share.passwordHash && (typeof pw !== "string" || !(await verifyPassword(pw, share.passwordHash)))) throw new HttpError(403, uiText("Das Passwort stimmt nicht."));
       return c.json({ token: issueAccessToken(config.SESSION_SECRET, `share:${share.id}`) });
     });
 
@@ -180,13 +181,13 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
         if (kind === "field" && ref) {
           const f = idx.fieldById.get(ref);
           if (f && "choices" in f) groups = f.choices.map((ch) => ({ key: ch.id, label: ch.label }));
-          else if (f?.type === "yes_no") groups = [{ key: "yes", label: "Ja" }, { key: "no", label: "Nein" }];
+          else if (f?.type === "yes_no") groups = [{ key: "yes", label: uiText("Ja") }, { key: "no", label: uiText("Nein") }];
         } else if (kind === "hidden" && ref) {
           const counts = new Map<string, number>();
           for await (const batch of summaryRows(ctx)) for (const s of batch) if (s.hidden[ref]) counts.set(s.hidden[ref]!, (counts.get(s.hidden[ref]!) ?? 0) + 1);
           groups = [...counts].sort((a, b) => b[1] - a[1]).map(([v]) => ({ key: v, label: v }));
         }
-        if (!groups.length) throw new HttpError(400, "Vergleich nur nach Auswahlfragen oder URL-Parametern möglich.");
+        if (!groups.length) throw new HttpError(400, uiText("Vergleich nur nach Auswahlfragen oder URL-Parametern möglich."));
         // Ein Durchlauf, je Gruppe eine eigene Auswertung (eine Antwort kann bei Mehrfachauswahl in mehreren landen).
         const parts = groups.slice(0, 6).map((g) => ({ g, s: createSummary(def) }));
         for await (const batch of summaryRows(ctx))
@@ -227,7 +228,7 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
           expiresInDays: z.number().int().min(1).max(3650).optional(),
         })
         .safeParse(await json(c));
-      if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+      if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
       const b = body.data;
       const token = newShareToken();
       const [row] = await db
@@ -258,11 +259,11 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
     admin.post("/forms/:id/ai/summarize", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
       await formFor(c, "responses");
       const body = z.object({ fieldId: z.string().min(1).max(64) }).safeParse(await json(c));
-      if (!body.success) throw new HttpError(400, "Frage angeben");
+      if (!body.success) throw new HttpError(400, uiText("Frage angeben"));
       const ctx = await summaryContext(c.get("user").workspaceId, c.req.param("id"), c.req.query());
       const { idx, def } = ctx;
       const field = idx.fieldById.get(body.data.fieldId);
-      if (!field || !["short_text", "long_text"].includes(field.type)) throw new HttpError(400, "Zusammenfassen geht nur bei Textfragen.");
+      if (!field || !["short_text", "long_text"].includes(field.type)) throw new HttpError(400, uiText("Zusammenfassen geht nur bei Textfragen."));
       // Nur die Texte dieser Frage sammeln, neueste zuerst.
       const texts = await heavy(async () => {
         const out: string[] = [];
@@ -278,7 +279,7 @@ export function analysisModule(deps: { db: Db; config: Config; mailer: Mailer | 
       const form = await formFor(c, "manage");
       const recipients = Automations.parse(form.automations ?? {}).report.to;
       const day = (n: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() - n * 864e5));
-      const period = { from: day(29), to: day(0), label: "Letzte 30 Tage", prevFrom: day(59), prevTo: day(30) };
+      const period = { from: day(29), to: day(0), label: uiText("Letzte 30 Tage"), prevFrom: day(59), prevTo: day(30) };
       await db.insert(schema.jobs).values({ id: newId(), type: "email", payload: { type: "email", kind: "report", formId: form.id, period, to: recipients.length ? recipients : [user.email] } });
       return c.json({ ok: true, to: recipients.length ? recipients : [user.email], mailConfigured: mailer?.configured ?? false });
     });

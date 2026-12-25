@@ -1,3 +1,5 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
+import { EditorLanguagePicker, useEditorText } from "../lib/editorLanguage";
 import { Floating } from "../components/Floating";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -37,14 +39,14 @@ import { FormThumb } from "../components/FormThumb";
 // Vorlagengalerie (37 Vorlagen, Live-Vorschau) erst beim Öffnen laden.
 const NewFormDialog = lazy(() => import("../components/NewFormDialog").then((m) => ({ default: m.NewFormDialog })));
 
-const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
+const fmt = { format: (value: Date | number) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "medium", timeStyle: "short" }).format(value) };
 const ago = (iso: string | null) => {
   if (!iso) return null;
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 60) return `vor ${Math.max(1, m)} Min.`;
+  if (m < 60) return uiText("vor {0} Min.", Math.max(1, m));
   const h = Math.round(m / 60);
-  if (h < 48) return `vor ${h} Std.`;
-  return `vor ${Math.round(h / 24)} Tagen`;
+  if (h < 48) return uiText("vor {0} Std.", h);
+  return uiText("vor {0} Tagen", Math.round(h / 24));
 };
 
 type Status = "active" | "draft" | "live" | "closed" | "archived";
@@ -52,6 +54,7 @@ type Sort = "updated" | "title" | "submissions" | "lastSubmission";
 const pref = <T extends string>(key: string, fallback: T) => (localStorage.getItem(`fobu-${key}`) as T | null) ?? fallback;
 
 export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const tr = useEditorText();
   const [forms, setForms] = useState<FormSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -74,7 +77,7 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [approvals, setApprovals] = useState(0);
 
   const load = () => {
-    void api.forms().then(setForms, () => setError("Formulare konnten nicht geladen werden."));
+    void api.forms().then(setForms, () => setError(uiText("Formulare konnten nicht geladen werden.")));
     void api.folders().then((r) => (setFolders(r.folders), setRootAccess(r.rootAccess)));
   };
   useEffect(() => {
@@ -118,7 +121,7 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   const patchForm = (id: string, p: Partial<FormSummary>) => setForms((fs) => fs?.map((f) => (f.id === id ? { ...f, ...p } : f)) ?? null);
   const newFolder = async (parentId: string | null) => {
-    const name = prompt("Name des neuen Ordners");
+    const name = prompt(uiText("Name des neuen Ordners"));
     if (!name?.trim()) return;
     const f = await api.createFolder(name.trim(), parentId);
     load();
@@ -131,7 +134,7 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     listed: (f) => api.setListed(f.id, !f.listed).then(() => patchForm(f.id, { listed: !f.listed })),
     archive: (f) => api.setArchived(f.id, !f.archivedAt).then(load),
     remove: async (f) => {
-      if (!confirm(`„${f.title}“ mit allen ${f.submissions} Antworten endgültig löschen? Tipp: „Archivieren“ blendet es nur aus.`)) return;
+      if (!confirm(uiText("„{0}“ mit allen {1} Antworten endgültig löschen? Tipp: „Archivieren“ blendet es nur aus.", f.title, f.submissions))) return;
       await api.deleteForm(f.id);
       load();
     },
@@ -144,29 +147,30 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <Brand />
         <div className="flex items-center gap-1 text-sm text-mute sm:gap-3">
           {warnings > 0 && (
-            <Link to="/admin/system" className="btn-ghost h-8 text-warn" title="Systemstatus">
-              ⚠ {warnings} {warnings === 1 ? "Hinweis" : "Hinweise"}
+            <Link to="/admin/system" className="btn-ghost h-8 text-warn" title={tr("Systemstatus")}>
+              ⚠ {warnings} {warnings === 1 ? tr("Hinweis") : tr("Hinweise")}
             </Link>
           )}
-          <Link to="/bibliothek" className="btn-ghost h-8" title="Markenpakete, eigene Vorlagen, Bausteine">
-            <LayoutTemplate size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Bibliothek</span>
+          <Link to="/bibliothek" className="btn-ghost h-8" title={tr("Markenpakete, eigene Vorlagen, Bausteine")}>
+            <LayoutTemplate size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{tr("Bibliothek")}</span>
           </Link>
-          <Link to="/empfaenger" className="btn-ghost h-8" title="Empfängerlisten für Einladungen">
-            <Contact size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Empfänger</span>
+          <Link to="/empfaenger" className="btn-ghost h-8" title={tr("Empfängerlisten für Einladungen")}>
+            <Contact size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{tr("Empfänger")}</span>
           </Link>
           <Link to="/dateien" className="btn-ghost h-8">
-            <Library size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Dateien</span>
+            <Library size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{tr("Dateien")}</span>
           </Link>
           {me.role === "admin" && (
             <Link to="/admin/erscheinungsbild" className="btn-ghost h-8">
-              <Shield size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Administration</span>
+              <Shield size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{uiText("Administration")}</span>
             </Link>
           )}
           <Link to="/konto" className="btn-ghost h-8">
-            <UserRound size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Mein Konto</span>
+            <UserRound size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{tr("Mein Konto")}</span>
           </Link>
+          <EditorLanguagePicker />
           <span className="hidden lg:inline">{me.email}</span>
-          <button className="icon-btn" aria-label="Abmelden" title="Abmelden" onClick={() => api.logout().then((r) => (r.logoutUrl ? window.location.assign(r.logoutUrl) : onLogout()))}>
+          <button className="icon-btn" aria-label={tr("Abmelden")} title={tr("Abmelden")} onClick={() => api.logout().then((r) => (r.logoutUrl ? window.location.assign(r.logoutUrl) : onLogout()))}>
             <LogOut size={16} />
           </button>
         </div>
@@ -174,7 +178,7 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       {approvals > 0 && (
         <div className="border-b border-line bg-warn-tint px-5 py-2 text-sm">
           <Link to="/freigaben" className="font-semibold text-warn underline-offset-2 hover:underline">
-            {approvals === 1 ? "1 Freigabe wartet auf dich" : `${approvals} Freigaben warten auf dich`} →
+            {approvals === 1 ? uiText("1 Freigabe wartet auf dich") : uiText("{0} Freigaben warten auf dich", approvals)} →
           </Link>
         </div>
       )}
@@ -183,30 +187,26 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         {/* Mobil: Ordner einklappbar, damit die Formulare sofort sichtbar sind. */}
         <button className="btn-outline h-9 w-full justify-between md:hidden" aria-expanded={foldersOpen} aria-controls="fobu-folders" onClick={() => setFoldersOpen((o) => !o)}>
           <span className="flex items-center gap-2">
-            <FolderIcon size={15} aria-hidden="true" /> {current === "all" ? "Alle Formulare" : current === null ? "Ohne Ordner" : (folderName(current) ?? "Ordner")}
+            <FolderIcon size={15} aria-hidden="true" /> {current === "all" ? tr("Alle Formulare") : current === null ? tr("Ohne Ordner") : (folderName(current) ?? tr("Ordner"))}
           </span>
           <ChevronRight size={15} aria-hidden="true" className={`transition-transform ${foldersOpen ? "rotate-90" : ""}`} />
         </button>
-        <nav id="fobu-folders" aria-label="Ordner" className={`space-y-1 text-sm ${foldersOpen ? "" : "max-md:hidden"}`}>
+        <nav id="fobu-folders" aria-label={tr("Ordner")} className={`space-y-1 text-sm ${foldersOpen ? "" : "max-md:hidden"}`}>
           <button className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-semibold ${current === "all" ? "bg-fobu-tint text-fobu-deep" : "hover:bg-black/5"}`} aria-current={current === "all" ? "page" : undefined} onClick={() => setCurrent("all")}>
-            <Layers size={15} aria-hidden="true" /> Alle Formulare
-          </button>
+            <Layers size={15} aria-hidden="true" /> {tr("Alle Formulare")}</button>
           <button className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${current === null ? "bg-fobu-tint font-semibold text-fobu-deep" : "hover:bg-black/5"}`} aria-current={current === null ? "page" : undefined} onClick={() => setCurrent(null)}>
-            <FolderIcon size={15} aria-hidden="true" /> Ohne Ordner
-          </button>
+            <FolderIcon size={15} aria-hidden="true" /> {tr("Ohne Ordner")}</button>
           <FolderTree folders={folders} parentId={null} current={current} onSelect={setCurrent} depth={0} />
           {atLeast(rootAccess, "manage") && (
             <button className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-mute hover:bg-black/5 hover:text-ink" onClick={() => void newFolder(null)}>
-              <FolderPlus size={15} aria-hidden="true" /> Neuer Ordner
-            </button>
+              <FolderPlus size={15} aria-hidden="true" /> {tr("Neuer Ordner")}</button>
           )}
         </nav>
 
         <main className="min-w-0">
-          <nav aria-label="Pfad" className="mb-1 flex flex-wrap items-center gap-1 text-sm text-mute">
+          <nav aria-label={tr("Pfad")} className="mb-1 flex flex-wrap items-center gap-1 text-sm text-mute">
             <button className="hover:text-ink" onClick={() => setCurrent("all")}>
-              Formulare
-            </button>
+              {tr("Formulare")}</button>
             {path.map((f) => (
               <span key={f.id} className="flex items-center gap-1">
                 <ChevronRight size={13} aria-hidden="true" />
@@ -217,19 +217,19 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             ))}
           </nav>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold tracking-tight">{folder ? folder.name : current === null ? "Ohne Ordner" : "Formulare"}</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{folder ? folder.name : current === null ? tr("Ohne Ordner") : tr("Formulare")}</h1>
             <div className="flex flex-wrap gap-2">
               {folder && atLeast(folder.access, "manage") && (
                 <>
                   <button className="btn-ghost h-9" onClick={() => setShare({ type: "folder", id: folder.id, title: folder.name })}>
-                    <Share2 size={15} /> Freigeben
+                    <Share2 size={15} /> {uiText("Freigeben")}
                   </button>
                   <button
                     className="icon-btn h-9 w-9"
-                    aria-label="Ordner umbenennen"
-                    title="Umbenennen"
+                    aria-label={tr("Ordner umbenennen")}
+                    title={uiText("Umbenennen")}
                     onClick={async () => {
-                      const name = prompt("Neuer Name", folder.name);
+                      const name = prompt(uiText("Neuer Name"), folder.name);
                       if (name?.trim()) await api.updateFolder(folder.id, { name: name.trim() }).then(load);
                     }}
                   >
@@ -237,10 +237,10 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                   </button>
                   <button
                     className="icon-btn h-9 w-9 hover:text-danger"
-                    aria-label="Ordner löschen"
-                    title="Ordner löschen"
+                    aria-label={tr("Ordner löschen")}
+                    title={tr("Ordner löschen")}
                     onClick={async () => {
-                      if (!confirm(`Ordner „${folder.name}“ löschen? Enthaltene Formulare und Unterordner wandern eine Ebene nach oben.`)) return;
+                      if (!confirm(uiText("Ordner „{0}“ löschen? Enthaltene Formulare und Unterordner wandern eine Ebene nach oben.", folder.name))) return;
                       await api.deleteFolder(folder.id);
                       setCurrent(folder.parentId);
                       load();
@@ -252,13 +252,12 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
               )}
               {canCreateFolder && current !== "all" && (
                 <button className="btn-outline h-9" onClick={() => void newFolder(current)}>
-                  <FolderPlus size={15} /> Unterordner
+                  <FolderPlus size={15} /> {uiText("Unterordner")}
                 </button>
               )}
               {canCreateForm && (
                 <button className="btn-primary" onClick={() => setCreating(true)}>
-                  <FilePlus2 size={16} /> Neues Formular
-                </button>
+                  <FilePlus2 size={16} /> {tr("Neues Formular")}</button>
               )}
             </div>
           </div>
@@ -266,29 +265,28 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           <div className="mb-4 flex flex-wrap items-center gap-2" role="search">
             <label className="relative min-w-48 flex-1 sm:max-w-xs">
               <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-mute" aria-hidden="true" />
-              <input className="input pl-9" type="search" placeholder={current === "all" ? "Formulare suchen" : "In allen Ordnern suchen"} aria-label="Formulare suchen" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input pl-9" type="search" placeholder={current === "all" ? tr("Formulare suchen") : tr("In allen Ordnern suchen")} aria-label={tr("Formulare suchen")} value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
-            <select className="input h-9 w-40" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
-              <option value="active">Alle aktiven</option>
-              <option value="live">Online</option>
-              <option value="draft">Entwürfe</option>
-              <option value="closed">Geschlossen</option>
-              <option value="archived">Archiv</option>
+            <select className="input h-9 w-40" aria-label={uiText("Status")} value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+              <option value="active">{tr("Alle aktiven")}</option>
+              <option value="live">{uiText("Online")}</option>
+              <option value="draft">{tr("Entwürfe")}</option>
+              <option value="closed">{tr("Geschlossen")}</option>
+              <option value="archived">{tr("Archiv")}</option>
             </select>
-            <select className="input h-9 w-48" aria-label="Sortierung" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              <option value="updated">Zuletzt geändert</option>
-              <option value="lastSubmission">Neueste Antwort</option>
-              <option value="submissions">Meiste Antworten</option>
-              <option value="title">Name A–Z</option>
+            <select className="input h-9 w-48" aria-label={tr("Sortierung")} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+              <option value="updated">{tr("Zuletzt geändert")}</option>
+              <option value="lastSubmission">{tr("Neueste Antwort")}</option>
+              <option value="submissions">{tr("Meiste Antworten")}</option>
+              <option value="title">{uiText("Name A–Z")}</option>
             </select>
             <button className={`btn h-9 px-3 ${onlyFav ? "bg-warn-tint text-warn" : "btn-ghost"}`} aria-pressed={onlyFav} onClick={() => setOnlyFav((v) => !v)}>
-              <Star size={15} className={onlyFav ? "fill-current" : ""} /> Favoriten
-            </button>
-            <div role="group" aria-label="Darstellung" className="ml-auto flex gap-0.5 rounded-lg bg-desk p-0.5">
-              <button className={`icon-btn h-8 w-8 ${view === "cards" ? "bg-paper shadow-sm" : ""}`} aria-pressed={view === "cards"} aria-label="Karten" title="Karten" onClick={() => setView("cards")}>
+              <Star size={15} className={onlyFav ? "fill-current" : ""} /> {tr("Favoriten")}</button>
+            <div role="group" aria-label={tr("Darstellung")} className="ml-auto flex gap-0.5 rounded-lg bg-desk p-0.5">
+              <button className={`icon-btn h-8 w-8 ${view === "cards" ? "bg-paper shadow-sm" : ""}`} aria-pressed={view === "cards"} aria-label={tr("Karten")} title={tr("Karten")} onClick={() => setView("cards")}>
                 <LayoutGrid size={15} />
               </button>
-              <button className={`icon-btn h-8 w-8 ${view === "list" ? "bg-paper shadow-sm" : ""}`} aria-pressed={view === "list"} aria-label="Liste" title="Liste" onClick={() => setView("list")}>
+              <button className={`icon-btn h-8 w-8 ${view === "list" ? "bg-paper shadow-sm" : ""}`} aria-pressed={view === "list"} aria-label={tr("Liste")} title={tr("Liste")} onClick={() => setView("list")}>
                 <List size={15} />
               </button>
             </div>
@@ -310,23 +308,22 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           {forms && shown.length === 0 && (
             <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong p-10 text-center text-mute">
               {searching || onlyFav || status !== "active"
-                ? "Nichts gefunden – Filter anpassen."
+                ? uiText("Nichts gefunden – Filter anpassen.")
                 : current === "all"
                   ? canCreateForm
-                    ? "Noch keine Formulare."
-                    : "Dir ist noch kein Formular freigegeben."
-                  : "In diesem Ordner liegen keine Formulare."}
+                    ? tr("Noch keine Formulare.")
+                    : tr("Dir ist noch kein Formular freigegeben.")
+                  : uiText("In diesem Ordner liegen keine Formulare.")}
               {canCreateForm && !searching && status === "active" && (
                 <div className="mt-4">
                   <button className="btn-primary" onClick={() => setCreating(true)}>
-                    <FilePlus2 size={16} /> Neues Formular
-                  </button>
+                    <FilePlus2 size={16} /> {tr("Neues Formular")}</button>
                 </div>
               )}
             </div>
           )}
           <p className="sr-only" role="status">
-            {forms ? `${shown.length} Formulare` : ""}
+            {forms ? uiText("{0} Formulare", shown.length) : ""}
           </p>
 
           {view === "cards" ? (
@@ -346,8 +343,8 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-mute">
                       <StatusPill status={f.status} />
                       {f.listed && (
-                        <span className="inline-flex items-center gap-1" title="Auf der Startseite">
-                          <Globe size={12} aria-hidden="true" /> Startseite
+                        <span className="inline-flex items-center gap-1" title={uiText("Auf der Startseite")}>
+                          <Globe size={12} aria-hidden="true" /> {uiText("Startseite")}
                         </span>
                       )}
                       {current === "all" && folderName(f.folderId) && (
@@ -360,13 +357,13 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                       <Link to={`/forms/${f.id}/antworten`} className="text-sm hover:text-fobu">
                         {atLeast(f.access, "responses") ? (
                           <>
-                            <span className="font-bold tabular-nums">{f.submissions}</span> <span className="text-mute">Antworten</span>
-                            {f.recent > 0 && <span className="ml-1.5 rounded-full bg-fobu-tint px-1.5 text-xs font-semibold text-fobu-deep">+{f.recent} in 7 Tagen</span>}
-                            {f.lastSubmissionAt && <span className="block text-xs text-mute">zuletzt {ago(f.lastSubmissionAt)}</span>}
+                            <span className="font-bold tabular-nums">{f.submissions}</span> <span className="text-mute">{uiText("Antworten")}</span>
+                            {f.recent > 0 && <span className="ml-1.5 rounded-full bg-fobu-tint px-1.5 text-xs font-semibold text-fobu-deep">+{f.recent} {uiText("in 7 Tagen")}</span>}
+                            {f.lastSubmissionAt && <span className="block text-xs text-mute">{uiText("zuletzt")} {ago(f.lastSubmissionAt)}</span>}
                           </>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-mute">
-                            <BarChart3 size={14} /> Auswertung
+                            <BarChart3 size={14} /> {uiText("Auswertung")}
                           </span>
                         )}
                       </Link>
@@ -387,15 +384,15 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                         {f.title}
                       </Link>
                       <span className="text-sm text-mute">
-                        Geändert {fmt.format(new Date(f.updatedAt))}
+                        {uiText("Geändert")} {fmt.format(new Date(f.updatedAt))}
                         {current === "all" && folderName(f.folderId) ? ` · ${folderName(f.folderId)}` : ""}
-                        {f.listed ? " · auf der Startseite" : ""}
+                        {f.listed ? (" " + uiText("· auf der Startseite")) : ""}
                       </span>
                     </div>
                     <StatusPill status={f.status} />
                     <Link to={`/forms/${f.id}/antworten`} className="btn-ghost tabular-nums">
                       <BarChart3 size={16} />
-                      {atLeast(f.access, "responses") ? `${f.submissions} ${f.submissions === 1 ? "Antwort" : "Antworten"}` : "Auswertung"}
+                      {atLeast(f.access, "responses") ? `${f.submissions} ${f.submissions === 1 ? uiText("Antwort") : uiText("Antworten")}` : uiText("Auswertung")}
                       {f.recent > 0 && <span className="rounded-full bg-fobu-tint px-1.5 text-xs font-semibold text-fobu-deep">+{f.recent}</span>}
                     </Link>
                     <FormMenu f={f} actions={actions} />
@@ -414,10 +411,10 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       )}
       {share && <ShareDialog type={share.type} id={share.id} title={share.title} onClose={() => (setShare(null), load())} />}
       {moving && (
-        <ModalFrame label={`„${moving.title}“ verschieben`} onClose={() => setMoving(null)}>
-            <h2 className="font-bold">„{moving.title}“ verschieben</h2>
+        <ModalFrame label={uiText("„{0}“ verschieben", moving.title)} onClose={() => setMoving(null)}>
+            <h2 className="font-bold">{uiText("„{0}“ verschieben", moving.title)}</h2>
             <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
-              {[{ id: null as string | null, name: "Ohne Ordner", access: rootAccess }, ...folders.map((f) => ({ id: f.id as string | null, name: folderPath(folders, f), access: f.access }))]
+              {[{ id: null as string | null, name: tr("Ohne Ordner"), access: rootAccess }, ...folders.map((f) => ({ id: f.id as string | null, name: folderPath(folders, f), access: f.access }))]
                 .filter((o) => atLeast(o.access, "edit"))
                 .map((o) => (
                   <li key={o.id ?? "root"}>
@@ -435,7 +432,7 @@ export function FormsPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                 ))}
             </ul>
             <button className="btn-ghost" autoFocus onClick={() => setMoving(null)}>
-              Abbrechen
+              {uiText("Abbrechen")}
             </button>
         </ModalFrame>
       )}
@@ -470,8 +467,8 @@ function FavButton({ f, onToggle }: { f: FormSummary; onToggle: () => void }) {
     <button
       className={`icon-btn -m-1 h-8 w-8 shrink-0 ${f.favorite ? "text-warn" : "text-mute opacity-60 hover:opacity-100"}`}
       aria-pressed={f.favorite}
-      aria-label={`${f.title} als Favorit ${f.favorite ? "entfernen" : "merken"}`}
-      title={f.favorite ? "Favorit entfernen" : "Als Favorit merken"}
+      aria-label={uiText("{0} als Favorit {1}", f.title, f.favorite ? uiText("entfernen") : uiText("merken"))}
+      title={f.favorite ? uiText("Favorit entfernen") : uiText("Als Favorit merken")}
       onClick={onToggle}
     >
       <Star size={16} className={f.favorite ? "fill-current" : ""} />
@@ -498,23 +495,23 @@ function FormMenu({ f, actions }: { f: FormSummary; actions: FormActions }) {
   const manage = atLeast(f.access, "manage");
   return (
     <>
-      <button ref={btn} className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`Aktionen für ${f.title}`} onClick={() => setOpen((v) => !v)}>
+      <button ref={btn} className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={uiText("Aktionen für {0}", f.title)} onClick={() => setOpen((v) => !v)}>
         <MoreHorizontal size={17} />
       </button>
       {open && (
-        <Floating anchor={btn.current} onClose={() => setOpen(false)} role="menu" label={`Aktionen für ${f.title}`} className="w-60">
-          {atLeast(f.access, "edit") && item("Bearbeiten", <Pencil size={15} />, () => navigate(`/forms/${f.id}`))}
-          {item(atLeast(f.access, "responses") ? "Antworten & Auswertung" : "Auswertung", <BarChart3 size={15} />, () => navigate(`/forms/${f.id}/antworten`))}
-          {f.status !== "draft" && item("Formular öffnen", <ExternalLink size={15} />, () => window.open(`/f/${f.slug}`, "_blank", "noopener"))}
+        <Floating anchor={btn.current} onClose={() => setOpen(false)} role="menu" label={uiText("Aktionen für {0}", f.title)} className="w-60">
+          {atLeast(f.access, "edit") && item(uiText("Bearbeiten"), <Pencil size={15} />, () => navigate(`/forms/${f.id}`))}
+          {item(atLeast(f.access, "responses") ? uiText("Antworten & Auswertung") : uiText("Auswertung"), <BarChart3 size={15} />, () => navigate(`/forms/${f.id}/antworten`))}
+          {f.status !== "draft" && item(uiText("Formular öffnen"), <ExternalLink size={15} />, () => window.open(`/f/${f.slug}`, "_blank", "noopener"))}
           {manage && (
             <>
               <hr className="my-1 border-line" />
-              {item("Freigeben …", <Share2 size={15} />, () => actions.share(f))}
-              {item("In Ordner verschieben …", <FolderInput size={15} />, () => actions.move(f))}
-              {f.status === "live" && item(f.listed ? "Von der Startseite nehmen" : "Auf Startseite zeigen", <Globe size={15} />, () => actions.listed(f))}
-              {item(f.archivedAt ? "Aus dem Archiv holen" : "Archivieren", f.archivedAt ? <ArchiveRestore size={15} /> : <Archive size={15} />, () => actions.archive(f))}
+              {item(uiText("Freigeben …"), <Share2 size={15} />, () => actions.share(f))}
+              {item(uiText("In Ordner verschieben …"), <FolderInput size={15} />, () => actions.move(f))}
+              {f.status === "live" && item(f.listed ? uiText("Von der Startseite nehmen") : uiText("Auf Startseite zeigen"), <Globe size={15} />, () => actions.listed(f))}
+              {item(f.archivedAt ? uiText("Aus dem Archiv holen") : uiText("Archivieren"), f.archivedAt ? <ArchiveRestore size={15} /> : <Archive size={15} />, () => actions.archive(f))}
               <hr className="my-1 border-line" />
-              {item("Löschen …", <Trash2 size={15} />, () => actions.remove(f), true)}
+              {item(uiText("Löschen …"), <Trash2 size={15} />, () => actions.remove(f), true)}
             </>
           )}
         </Floating>

@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { DateInput } from "../components/DateInput";
 import { DividerSettings } from "./DividerSettings";
 import { MediaInput } from "../components/AssetPicker";
@@ -26,7 +27,7 @@ function KeyEditor({ field, def }: { field: Field; def: FormDefinition }) {
   const taken = allKeys(def, field.id).has(value);
   return (
     <label className="block">
-      <span className="label">Feld-Key (Export, URL-Vorbelegung, Formeln)</span>
+      <span className="label">{uiText("Feld-Key (Export, URL-Vorbelegung, Formeln)")}</span>
       <input
         className={`input font-mono text-xs ${!valid || taken ? "border-danger" : ""}`}
         value={value}
@@ -37,7 +38,7 @@ function KeyEditor({ field, def }: { field: Field; def: FormDefinition }) {
         }}
       />
       <span className={`mt-1 block text-xs ${!valid || taken ? "text-danger" : "text-mute"}`}>
-        {!valid ? "Nur a–z, 0–9 und _; beginnt mit einem Buchstaben." : taken ? "Dieser Key ist schon vergeben." : `Recall: {{field:${field.key}}} · Vorbelegen: ?${field.key}=…`}
+        {!valid ? uiText("Nur a–z, 0–9 und _; beginnt mit einem Buchstaben.") : taken ? uiText("Dieser Key ist schon vergeben.") : `Recall: {{field:${field.key}}} · ${uiText("Vorbelegen")}: ?${field.key}=…`}
       </span>
     </label>
   );
@@ -55,30 +56,30 @@ function FieldSettings({ field }: { field: Field }) {
         <>
           {def.settings.live?.enabled && (
             <Select
-              label="Am Beamer zeigen als"
+              label={uiText("Am Beamer zeigen als")}
               value={def.settings.live.textDisplay[field.id] ?? "cloud"}
               options={[
-                ["cloud", "Wortwolke"],
-                ["wall", "Pinnwand – Antworten erscheinen sofort"],
-                ["moderated", "Pinnwand mit Freigabe durch euch"],
+                ["cloud", uiText("Wortwolke")],
+                ["wall", uiText("Pinnwand – Antworten erscheinen sofort")],
+                ["moderated", uiText("Pinnwand mit Freigabe durch euch")],
               ]}
               onChange={(v) => liveChange((d) => void (d.settings.live!.textDisplay[field.id] = v))}
             />
           )}
-          <TextInput label="Platzhalter" value={field.placeholder} onChange={(v) => set("placeholder", v)} />
+          <TextInput label={uiText("Platzhalter")} value={field.placeholder} onChange={(v) => set("placeholder", v)} />
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Min. Zeichen" value={field.minLength} min={0} onChange={(v) => set("minLength", v)} />
-            <NumberInput label="Max. Zeichen" value={field.maxLength} min={1} onChange={(v) => set("maxLength", v)} />
+            <NumberInput label={uiText("Min. Zeichen")} value={field.minLength} min={0} onChange={(v) => set("minLength", v)} />
+            <NumberInput label={uiText("Max. Zeichen")} value={field.maxLength} min={1} onChange={(v) => set("maxLength", v)} />
           </div>
         </>
       );
     case "email":
       return (
         <>
-          <TextInput label="Platzhalter" value={field.placeholder} onChange={(v) => set("placeholder", v)} />
+          <TextInput label={uiText("Platzhalter")} value={field.placeholder} onChange={(v) => set("placeholder", v)} />
           <Toggle
-            label="E-Mail-Adresse per Code bestätigen"
-            hint="Vor dem Absenden bekommt die Person einen 6-stelligen Code per E-Mail. So landen nur Adressen in den Antworten, die wirklich erreichbar sind und der Person gehören."
+            label={uiText("E-Mail-Adresse per Code bestätigen")}
+            hint={uiText("Vor dem Absenden bekommt die Person einen 6-stelligen Code per E-Mail. So landen nur Adressen in den Antworten, die wirklich erreichbar sind und der Person gehören.")}
             checked={field.verify}
             onChange={(v) => set("verify", v)}
           />
@@ -88,49 +89,49 @@ function FieldSettings({ field }: { field: Field }) {
       return (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Minimum" value={field.min} onChange={(v) => set("min", v)} />
-            <NumberInput label="Maximum" value={field.max} onChange={(v) => set("max", v)} />
+            <NumberInput label={uiText("Minimum")} value={field.min} onChange={(v) => set("min", v)} />
+            <NumberInput label={uiText("Maximum")} value={field.max} onChange={(v) => set("max", v)} />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Nachkommastellen" value={field.decimals} min={0} max={10} onChange={(v) => set("decimals", v ?? 0)} />
-            <TextInput label="Einheit" value={field.unit} placeholder="z. B. €" onChange={(v) => set("unit", v)} />
+            <NumberInput label={uiText("Nachkommastellen")} value={field.decimals} min={0} max={10} onChange={(v) => set("decimals", v ?? 0)} />
+            <TextInput label={uiText("Einheit")} value={field.unit} placeholder={uiText("z. B. €")} onChange={(v) => set("unit", v)} />
           </div>
         </>
       );
     case "address":
       return (
         <>
-          <Toggle label="Zeile „Adresszusatz“" hint="Für c/o, Wohnung, Gebäude" checked={field.line2} onChange={(v) => set("line2", v)} />
+          <Toggle label={uiText("Zeile „Adresszusatz“")} hint={uiText("Für c/o, Wohnung, Gebäude")} checked={field.line2} onChange={(v) => set("line2", v)} />
           <Select
-            label="Land"
+            label={uiText("Land")}
             value={field.country}
             options={[
-              ["hidden", "Nicht abfragen"],
-              ["optional", "Auswählbar"],
-              ["required", "Pflichtangabe"],
+              ["hidden", uiText("Nicht abfragen")],
+              [uiText("optional"), uiText("Auswählbar")],
+              ["required", uiText("Pflichtangabe")],
             ]}
             onChange={(v) => set("country", v)}
           />
-          <Select label={field.country === "hidden" ? "Postleitzahlen prüfen für" : "Voreingestelltes Land"} value={field.defaultCountry} options={ADDRESS_COUNTRIES.map((c) => [c, COUNTRY_NAMES[c]!.de] as [typeof c, string])} onChange={(v) => set("defaultCountry", v)} />
-          <p className="text-xs text-mute">Für Deutschland, Österreich und die Schweiz wird der Ort zur PLZ vorgeschlagen. Im Export stehen Straße, PLZ und Ort in eigenen Spalten.</p>
+          <Select label={field.country === "hidden" ? uiText("Postleitzahlen prüfen für") : uiText("Voreingestelltes Land")} value={field.defaultCountry} options={ADDRESS_COUNTRIES.map((c) => [c, COUNTRY_NAMES[c]!.de] as [typeof c, string])} onChange={(v) => set("defaultCountry", v)} />
+          <p className="text-xs text-mute">{uiText("Für Deutschland, Österreich und die Schweiz wird der Ort zur PLZ vorgeschlagen. Im Export stehen Straße, PLZ und Ort in eigenen Spalten.")}</p>
         </>
       );
     case "sepa":
       return (
         <>
-          <TextInput label="Zahlungsempfänger" value={field.creditorName} placeholder="z. B. linde Landesverband e.V." onChange={(v) => set("creditorName", v ?? "")} />
+          <TextInput label={uiText("Zahlungsempfänger")} value={field.creditorName} placeholder={uiText("z. B. Beispielverein e.V.")} onChange={(v) => set("creditorName", v ?? "")} />
           <TextInput
-            label="Gläubiger-Identifikationsnummer"
+            label={uiText("Gläubiger-Identifikationsnummer")}
             value={field.creditorId}
             placeholder="DE98ZZZ09999999999"
-            hint={field.creditorId && !validCreditorId(field.creditorId) ? "Diese Nummer ist ungültig – bitte prüfen." : "Bekommt ihr von der Bundesbank (glaeubiger-id.bundesbank.de)."}
+            hint={field.creditorId && !validCreditorId(field.creditorId) ? uiText("Diese Nummer ist ungültig – bitte prüfen.") : uiText("Bekommt ihr von der Bundesbank (glaeubiger-id.bundesbank.de).")}
             onChange={(v) => set("creditorId", (v ?? "").toUpperCase().replace(/\s+/g, ""))}
           />
-          <Toggle label="Wiederkehrende Zahlungen" hint="Z. B. Mitgliedsbeitrag. Aus = einmalige Lastschrift." checked={field.recurring} onChange={(v) => set("recurring", v)} />
-          <Toggle label="BIC abfragen" hint="Nur für Konten außerhalb des Euro-Raums nötig." checked={field.askBic} onChange={(v) => set("askBic", v)} />
-          <TextInput label="Zusätzlicher Hinweis (optional)" value={field.note} placeholder="z. B. Der Beitrag wird jährlich zum 15.03. eingezogen." onChange={(v) => set("note", v)} />
+          <Toggle label={uiText("Wiederkehrende Zahlungen")} hint={uiText("Z. B. Mitgliedsbeitrag. Aus = einmalige Lastschrift.")} checked={field.recurring} onChange={(v) => set("recurring", v)} />
+          <Toggle label={uiText("BIC abfragen")} hint={uiText("Nur für Konten außerhalb des Euro-Raums nötig.")} checked={field.askBic} onChange={(v) => set("askBic", v)} />
+          <TextInput label={uiText("Zusätzlicher Hinweis (optional)")} value={field.note} placeholder={uiText("z. B. Der Beitrag wird jährlich zum 15.03. eingezogen.")} onChange={(v) => set("note", v)} />
           <p className="text-xs text-mute">
-            Der Standard-Mandatstext wird angezeigt; die Mandatsreferenz vergibt Fobu beim Absenden. In der Bestätigungsmail steht das Mandat mit maskierter IBAN. Im Export (CSV/Excel) stehen Kontoinhaber, IBAN, Mandatsreferenz und Datum in eigenen Spalten.
+            {uiText("Der Standard-Mandatstext wird angezeigt; die Mandatsreferenz vergibt Fobu beim Absenden. In der Bestätigungsmail steht das Mandat mit maskierter IBAN. Im Export (CSV/Excel) stehen Kontoinhaber, IBAN, Mandatsreferenz und Datum in eigenen Spalten.")}
           </p>
         </>
       );
@@ -138,10 +139,10 @@ function FieldSettings({ field }: { field: Field }) {
       return (
         <>
           <PresetInput values={field.presets} onChange={(v) => set("presets", v)} />
-          <Toggle label="Eigenen Betrag erlauben" checked={field.allowCustom} onChange={(v) => set("allowCustom", v)} />
+          <Toggle label={uiText("Eigenen Betrag erlauben")} checked={field.allowCustom} onChange={(v) => set("allowCustom", v)} />
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Mindestens" value={field.min} min={0} step={0.01} placeholder="0,01" onChange={(v) => set("min", v)} />
-            <NumberInput label="Höchstens" value={field.max} min={0} step={0.01} onChange={(v) => set("max", v)} />
+            <NumberInput label={uiText("Mindestens")} value={field.min} min={0} step={0.01} placeholder="0,01" onChange={(v) => set("min", v)} />
+            <NumberInput label={uiText("Höchstens")} value={field.max} min={0} step={0.01} onChange={(v) => set("max", v)} />
           </div>
           <ChargeSettings field={field} set={set} />
         </>
@@ -152,21 +153,21 @@ function FieldSettings({ field }: { field: Field }) {
       return (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <DateInput label="Frühestens" emptyText="Keine Grenze" value={field.minDate ?? ""} clearLabel="Frühestes Datum entfernen" onChange={(v) => set("minDate", v || undefined)} />
-            <DateInput label="Spätestens" emptyText="Keine Grenze" value={field.maxDate ?? ""} clearLabel="Spätestes Datum entfernen" onChange={(v) => set("maxDate", v || undefined)} />
+            <DateInput label={uiText("Frühestens")} emptyText={uiText("Keine Grenze")} value={field.minDate ?? ""} clearLabel={uiText("Frühestes Datum entfernen")} onChange={(v) => set("minDate", v || undefined)} />
+            <DateInput label={uiText("Spätestens")} emptyText={uiText("Keine Grenze")} value={field.maxDate ?? ""} clearLabel={uiText("Spätestes Datum entfernen")} onChange={(v) => set("maxDate", v || undefined)} />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Mindestens (Tage)" value={field.minDays} min={1} onChange={(v) => set("minDays", v)} />
-            <NumberInput label="Höchstens (Tage)" value={field.maxDays} min={1} onChange={(v) => set("maxDays", v)} />
+            <NumberInput label={uiText("Mindestens (Tage)")} value={field.minDays} min={1} onChange={(v) => set("minDays", v)} />
+            <NumberInput label={uiText("Höchstens (Tage)")} value={field.maxDays} min={1} onChange={(v) => set("maxDays", v)} />
           </div>
-          <p className="text-xs text-mute">Tage zählen inklusive Start- und Endtag.</p>
+          <p className="text-xs text-mute">{uiText("Tage zählen inklusive Start- und Endtag.")}</p>
         </>
       );
     case "date":
       return (
         <div className="grid grid-cols-2 gap-2">
-          <DateInput label="Frühestens" emptyText="Keine Grenze" value={field.minDate ?? ""} clearLabel="Frühestes Datum entfernen" onChange={(v) => set("minDate", v || undefined)} />
-          <DateInput label="Spätestens" emptyText="Keine Grenze" value={field.maxDate ?? ""} clearLabel="Spätestes Datum entfernen" onChange={(v) => set("maxDate", v || undefined)} />
+          <DateInput label={uiText("Frühestens")} emptyText={uiText("Keine Grenze")} value={field.minDate ?? ""} clearLabel={uiText("Frühestes Datum entfernen")} onChange={(v) => set("minDate", v || undefined)} />
+          <DateInput label={uiText("Spätestens")} emptyText={uiText("Keine Grenze")} value={field.maxDate ?? ""} clearLabel={uiText("Spätestes Datum entfernen")} onChange={(v) => set("maxDate", v || undefined)} />
         </div>
       );
     case "single_choice":
@@ -174,19 +175,19 @@ function FieldSettings({ field }: { field: Field }) {
       return (
         <>
           <Select
-            label="Darstellung"
+            label={uiText("Darstellung")}
             value={field.layout}
-            options={field.type === "single_choice" ? [["list", "Liste"], ["cards", "Karten"], ["images", "Bilder"], ["slots", "Zeitfenster (Termin buchen)"]] : [["list", "Liste"], ["cards", "Karten"], ["images", "Bilder"]]}
+            options={field.type === "single_choice" ? [["list", uiText("Liste")], ["cards", uiText("Karten")], ["images", uiText("Bilder")], ["slots", uiText("Zeitfenster (Termin buchen)")]] : [["list", uiText("Liste")], ["cards", uiText("Karten")], ["images", uiText("Bilder")]]}
             onChange={(v) => set("layout", v)}
           />
           {field.type === "single_choice" && field.layout === "slots" && <SlotGenerator field={field} />}
-          <Toggle label="„Sonstiges“ mit Freitext" checked={field.allowOther} onChange={(v) => set("allowOther", v)} />
-          <Toggle label="Reihenfolge zufällig" checked={field.randomize} onChange={(v) => set("randomize", v)} hint="Gegen Reihenfolge-Effekte in Umfragen" />
-          {field.type === "single_choice" && <Toggle label="Automatisch weiter" checked={field.autoAdvance} onChange={(v) => set("autoAdvance", v)} hint="Im Fragemodus nach der Auswahl" />}
+          <Toggle label={uiText("„Sonstiges“ mit Freitext")} checked={field.allowOther} onChange={(v) => set("allowOther", v)} />
+          <Toggle label={uiText("Reihenfolge zufällig")} checked={field.randomize} onChange={(v) => set("randomize", v)} hint={uiText("Gegen Reihenfolge-Effekte in Umfragen")} />
+          {field.type === "single_choice" && <Toggle label={uiText("Automatisch weiter")} checked={field.autoAdvance} onChange={(v) => set("autoAdvance", v)} hint={uiText("Im Fragemodus nach der Auswahl")} />}
           {field.type === "multiple_choice" && (
             <div className="grid grid-cols-2 gap-2">
-              <NumberInput label="Mind. Auswahl" value={field.minSelected} min={0} onChange={(v) => set("minSelected", v)} />
-              <NumberInput label="Max. Auswahl" value={field.maxSelected} min={1} onChange={(v) => set("maxSelected", v)} />
+              <NumberInput label={uiText("Mind. Auswahl")} value={field.minSelected} min={0} onChange={(v) => set("minSelected", v)} />
+              <NumberInput label={uiText("Max. Auswahl")} value={field.maxSelected} min={1} onChange={(v) => set("maxSelected", v)} />
             </div>
           )}
           <ChoiceExtras field={field} />
@@ -195,90 +196,90 @@ function FieldSettings({ field }: { field: Field }) {
     case "dropdown":
       return (
         <>
-          <Toggle label="Reihenfolge zufällig" checked={field.randomize} onChange={(v) => set("randomize", v)} />
+          <Toggle label={uiText("Reihenfolge zufällig")} checked={field.randomize} onChange={(v) => set("randomize", v)} />
           <ChoiceExtras field={field} />
         </>
       );
     case "lookup":
       return <LookupSettings field={field} />;
     case "ranking":
-      return <Toggle label="Startreihenfolge zufällig" checked={field.randomize} onChange={(v) => set("randomize", v)} />;
+      return <Toggle label={uiText("Startreihenfolge zufällig")} checked={field.randomize} onChange={(v) => set("randomize", v)} />;
     case "poll":
       return (
         <>
-          <Toggle label="„Wenn nötig“ anbieten" hint="Dritte Antwort neben „passt“ und „passt nicht“ – zählt bei der Auswertung halb." checked={field.allowMaybe} onChange={(v) => set("allowMaybe", v)} />
-          <TextInput label="Ort (optional)" value={field.location} placeholder="z. B. Vereinsheim oder Online" hint="Steht im Kalendereintrag, wenn ihr den Termin festlegt." onChange={(v) => set("location", v)} />
+          <Toggle label={uiText("„Wenn nötig“ anbieten")} hint={uiText("Dritte Antwort neben „passt“ und „passt nicht“ – zählt bei der Auswertung halb.")} checked={field.allowMaybe} onChange={(v) => set("allowMaybe", v)} />
+          <TextInput label={uiText("Ort (optional)")} value={field.location} placeholder={uiText("z. B. Vereinsheim oder Online")} hint={uiText("Steht im Kalendereintrag, wenn ihr den Termin festlegt.")} onChange={(v) => set("location", v)} />
           <p className="text-xs text-mute">
-            „Pflichtfeld“ heißt hier: für jeden Termin eine Antwort. Den Termin legt ihr später unter <strong>Antworten → Auswertung</strong> fest – auf Wunsch mit Mail und Kalendereintrag an alle. Damit andere die Abstimmung sehen, unter Einstellungen „Ergebnisse für Teilnehmende“ einschalten.
+            {uiText("„Pflichtfeld“ heißt hier: für jeden Termin eine Antwort. Den Termin legt ihr später unter")} <strong>{uiText("Antworten → Auswertung")}</strong> {uiText("fest – auf Wunsch mit Mail und Kalendereintrag an alle. Damit andere die Abstimmung sehen, unter Einstellungen „Ergebnisse für Teilnehmende“ einschalten.")}
           </p>
         </>
       );
     case "matrix":
       return (
         <>
-          <Toggle label="Mehrere Antworten pro Zeile" checked={field.multiple} onChange={(v) => set("multiple", v)} />
-          <Toggle label="Zeilen zufällig" checked={field.randomizeRows} onChange={(v) => set("randomizeRows", v)} />
+          <Toggle label={uiText("Mehrere Antworten pro Zeile")} checked={field.multiple} onChange={(v) => set("multiple", v)} />
+          <Toggle label={uiText("Zeilen zufällig")} checked={field.randomizeRows} onChange={(v) => set("randomizeRows", v)} />
         </>
       );
     case "rating":
       return (
         <>
-          <NumberInput label="Anzahl" value={field.max} min={3} max={10} onChange={(v) => set("max", v ?? 5)} />
-          <Select label="Symbol" value={field.icon} options={[["star", "Sterne"], ["heart", "Herzen"], ["thumb", "Daumen"], ["number", "Zahlen"]]} onChange={(v) => set("icon", v)} />
+          <NumberInput label={uiText("Anzahl")} value={field.max} min={3} max={10} onChange={(v) => set("max", v ?? 5)} />
+          <Select label={uiText("Symbol")} value={field.icon} options={[["star", uiText("Sterne")], ["heart", uiText("Herzen")], ["thumb", uiText("Daumen")], ["number", uiText("Zahlen")]]} onChange={(v) => set("icon", v)} />
         </>
       );
     case "nps":
       return (
         <>
-          <TextInput label="Beschriftung 0" value={field.minLabel} onChange={(v) => set("minLabel", v ?? "")} />
-          <TextInput label="Beschriftung 10" value={field.maxLabel} onChange={(v) => set("maxLabel", v ?? "")} />
+          <TextInput label={uiText("Beschriftung 0")} value={field.minLabel} onChange={(v) => set("minLabel", v ?? "")} />
+          <TextInput label={uiText("Beschriftung 10")} value={field.maxLabel} onChange={(v) => set("maxLabel", v ?? "")} />
         </>
       );
     case "scale":
       return (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <Select label="Von" value={String(field.min) as "0" | "1"} options={[["0", "0"], ["1", "1"]]} onChange={(v) => set("min", Number(v))} />
-            <NumberInput label="Bis" value={field.max} min={2} max={10} onChange={(v) => set("max", v ?? 5)} />
+            <Select label={uiText("Von")} value={String(field.min) as "0" | "1"} options={[["0", "0"], ["1", "1"]]} onChange={(v) => set("min", Number(v))} />
+            <NumberInput label={uiText("Bis")} value={field.max} min={2} max={10} onChange={(v) => set("max", v ?? 5)} />
           </div>
-          <TextInput label="Beschriftung links" value={field.minLabel} onChange={(v) => set("minLabel", v)} />
-          <TextInput label="Beschriftung Mitte" value={field.midLabel} onChange={(v) => set("midLabel", v)} />
-          <TextInput label="Beschriftung rechts" value={field.maxLabel} onChange={(v) => set("maxLabel", v)} />
+          <TextInput label={uiText("Beschriftung links")} value={field.minLabel} onChange={(v) => set("minLabel", v)} />
+          <TextInput label={uiText("Beschriftung Mitte")} value={field.midLabel} onChange={(v) => set("midLabel", v)} />
+          <TextInput label={uiText("Beschriftung rechts")} value={field.maxLabel} onChange={(v) => set("maxLabel", v)} />
         </>
       );
     case "slider":
       return (
         <div className="grid grid-cols-2 gap-2">
-          <NumberInput label="Minimum" value={field.min} onChange={(v) => set("min", v ?? 0)} />
-          <NumberInput label="Maximum" value={field.max} onChange={(v) => set("max", v ?? 100)} />
-          <NumberInput label="Schrittweite" value={field.step} min={0.01} step={0.5} onChange={(v) => set("step", v ?? 1)} />
-          <TextInput label="Einheit" value={field.unit} onChange={(v) => set("unit", v)} />
+          <NumberInput label={uiText("Minimum")} value={field.min} onChange={(v) => set("min", v ?? 0)} />
+          <NumberInput label={uiText("Maximum")} value={field.max} onChange={(v) => set("max", v ?? 100)} />
+          <NumberInput label={uiText("Schrittweite")} value={field.step} min={0.01} step={0.5} onChange={(v) => set("step", v ?? 1)} />
+          <TextInput label={uiText("Einheit")} value={field.unit} onChange={(v) => set("unit", v)} />
         </div>
       );
     case "group":
       return (
         <>
-          <TextInput label="Bezeichnung eines Eintrags" value={field.itemLabel} placeholder="z. B. Kind, Person, Position" onChange={(v) => set("itemLabel", v ?? "Eintrag")} hint={`Erscheint als „${field.itemLabel} 1“, „${field.itemLabel} 2“ …`} />
-          <TextInput label="Text des Hinzufügen-Knopfs" value={field.addLabel} placeholder={`${field.itemLabel} hinzufügen`} onChange={(v) => set("addLabel", v)} />
+          <TextInput label={uiText("Bezeichnung eines Eintrags")} value={field.itemLabel} placeholder={uiText("z. B. Kind, Person, Position")} onChange={(v) => set("itemLabel", v ?? uiText("Eintrag"))} hint={uiText("Erscheint als „{0} 1“, „{1} 2“ …", field.itemLabel, field.itemLabel)} />
+          <TextInput label={uiText("Text des Hinzufügen-Knopfs")} value={field.addLabel} placeholder={uiText("{0} hinzufügen", field.itemLabel)} onChange={(v) => set("addLabel", v)} />
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Mindestens" value={field.minItems} min={0} max={50} onChange={(v) => set("minItems", v ?? 1)} />
-            <NumberInput label="Höchstens" value={field.maxItems} min={1} max={50} onChange={(v) => set("maxItems", v ?? 10)} />
+            <NumberInput label={uiText("Mindestens")} value={field.minItems} min={0} max={50} onChange={(v) => set("minItems", v ?? 1)} />
+            <NumberInput label={uiText("Höchstens")} value={field.maxItems} min={1} max={50} onChange={(v) => set("maxItems", v ?? 10)} />
           </div>
-          <p className="text-xs text-mute">Unterfragen bearbeitest du direkt im Formular. Im Export erscheinen alle Einträge einer Antwort lesbar in einer Spalte, in Excel zusätzlich als eigenes Blatt.</p>
+          <p className="text-xs text-mute">{uiText("Unterfragen bearbeitest du direkt im Formular. Im Export erscheinen alle Einträge einer Antwort lesbar in einer Spalte, in Excel zusätzlich als eigenes Blatt.")}</p>
         </>
       );
     case "file_upload":
       return (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Max. Dateien" value={field.maxFiles} min={1} max={20} onChange={(v) => set("maxFiles", v ?? 1)} />
-            <NumberInput label="Max. Größe (MB)" value={field.maxSizeMb} min={1} max={100} onChange={(v) => set("maxSizeMb", v ?? 10)} />
+            <NumberInput label={uiText("Max. Dateien")} value={field.maxFiles} min={1} max={20} onChange={(v) => set("maxFiles", v ?? 1)} />
+            <NumberInput label={uiText("Max. Größe (MB)")} value={field.maxSizeMb} min={1} max={100} onChange={(v) => set("maxSizeMb", v ?? 10)} />
           </div>
           <TextInput
-            label="Erlaubte Typen"
+            label={uiText("Erlaubte Typen")}
             value={field.accept.join(", ")}
             placeholder=".pdf, image/*"
-            hint="Leer = alle Dateien außer ausführbaren"
+            hint={uiText("Leer = alle Dateien außer ausführbaren")}
             onChange={(v) => set("accept", (v ?? "").split(",").map((s) => s.trim()).filter(Boolean))}
           />
         </>
@@ -303,7 +304,7 @@ function ChoiceExtras({ field }: { field: Extract<Field, { choices: unknown }> }
 
   return (
     <div className="space-y-2">
-      <span className="label">{showPoints ? "Punkte, Plätze und Termine je Option" : "Plätze und Termine je Option"}</span>
+      <span className="label">{showPoints ? uiText("Punkte, Plätze und Termine je Option") : uiText("Plätze und Termine je Option")}</span>
       <div className="space-y-1.5">
         {field.choices.map((c, i) => (
           <div key={c.id} className="rounded-md border border-line">
@@ -312,20 +313,20 @@ function ChoiceExtras({ field }: { field: Extract<Field, { choices: unknown }> }
                 type="button"
                 className="min-w-0 flex-1 truncate text-left text-sm hover:text-fobu"
                 aria-expanded={open === c.id}
-                title="Termin & Ort festlegen"
+                title={uiText("Termin & Ort festlegen")}
                 onClick={() => setOpen(open === c.id ? null : c.id)}
               >
-                {c.label || `Option ${i + 1}`}
+                {c.label || uiText("Option {0}", i + 1)}
                 {c.startsAt && <span className="ml-1 text-xs text-mute">· {c.startsAt.replace("T", " ")}</span>}
               </button>
               {showPoints && (
-                <input className="input h-8 w-16" type="number" aria-label={`Punkte für ${c.label}`} placeholder="Pkt." value={c.points ?? ""} onChange={(e) => setChoice(i, "points", e.target.value === "" ? undefined : Number(e.target.value), "points")} />
+                <input className="input h-8 w-16" type="number" aria-label={uiText("Punkte für {0}", c.label)} placeholder={uiText("Pkt.")} value={c.points ?? ""} onChange={(e) => setChoice(i, "points", e.target.value === "" ? undefined : Number(e.target.value), "points")} />
               )}
               <input
                 className="input h-8 w-20"
                 type="number"
                 min={1}
-                aria-label={`Plätze für ${c.label}`}
+                aria-label={uiText("Plätze für {0}", c.label)}
                 placeholder="∞"
                 value={c.capacity ?? ""}
                 onChange={(e) => setChoice(i, "capacity", e.target.value === "" ? undefined : Math.max(1, Math.round(Number(e.target.value))), "cap")}
@@ -334,24 +335,24 @@ function ChoiceExtras({ field }: { field: Extract<Field, { choices: unknown }> }
             {open === c.id && (
               <div className="grid gap-2 border-t border-line p-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <DateInput label="Beginn" type="datetime-local" emptyText="Ohne Zeit" value={c.startsAt ?? ""} clearLabel="Beginn entfernen" onChange={(v) => setChoice(i, "startsAt", v, "start")} />
-                  <DateInput label="Ende" type="datetime-local" emptyText="Ohne Zeit" value={c.endsAt ?? ""} min={c.startsAt} clearLabel="Ende entfernen" onChange={(v) => setChoice(i, "endsAt", v, "end")} />
+                  <DateInput label={uiText("Beginn")} type="datetime-local" emptyText={uiText("Ohne Zeit")} value={c.startsAt ?? ""} clearLabel={uiText("Beginn entfernen")} onChange={(v) => setChoice(i, "startsAt", v, "start")} />
+                  <DateInput label={uiText("Ende")} type="datetime-local" emptyText={uiText("Ohne Zeit")} value={c.endsAt ?? ""} min={c.startsAt} clearLabel={uiText("Ende entfernen")} onChange={(v) => setChoice(i, "endsAt", v, "end")} />
                 </div>
                 <label className="block">
-                  <span className="label">Ort</span>
-                  <input className="input" value={c.location ?? ""} placeholder="z. B. linde Labor, Raum 2" onChange={(e) => setChoice(i, "location", e.target.value, "loc")} />
+                  <span className="label">{uiText("Ort")}</span>
+                  <input className="input" value={c.location ?? ""} placeholder={uiText("z. B. Beispiel-Labor, Raum 2")} onChange={(e) => setChoice(i, "location", e.target.value, "loc")} />
                 </label>
-                <span className="text-xs text-mute">Mit Termin hängt die Bestätigung eine Kalenderdatei (.ics) an.</span>
+                <span className="text-xs text-mute">{uiText("Mit Termin hängt die Bestätigung eine Kalenderdatei (.ics) an.")}</span>
               </div>
             )}
           </div>
         ))}
       </div>
-      <p className="text-xs text-mute">Plätze leer = unbegrenzt. Klick auf eine Option für Termin und Ort.</p>
+      <p className="text-xs text-mute">{uiText("Plätze leer = unbegrenzt. Klick auf eine Option für Termin und Ort.")}</p>
       {"waitlist" in field && hasCapacity && (
         <Toggle
-          label="Warteliste bei ausgebucht"
-          hint="Statt zu sperren: Anmeldung auf die Warteliste, Nachrücken automatisch bei Storno"
+          label={uiText("Warteliste bei ausgebucht")}
+          hint={uiText("Statt zu sperren: Anmeldung auf die Warteliste, Nachrücken automatisch bei Storno")}
           checked={field.waitlist}
           onChange={(v) => patch((b) => void ((b as { waitlist?: boolean }).waitlist = v))}
         />
@@ -364,7 +365,7 @@ function PresetInput({ values, onChange }: { values: number[]; onChange: (v: num
   const [text, setText] = useState(values.map((v) => String(v).replace(".", ",")).join(", "));
   return (
     <label className="block">
-      <span className="label">Beträge zum Antippen</span>
+      <span className="label">{uiText("Beträge zum Antippen")}</span>
       <input
         className="input"
         value={text}
@@ -379,7 +380,7 @@ function PresetInput({ values, onChange }: { values: number[]; onChange: (v: num
           onChange([...new Set(list)]);
         }}
       />
-      <span className="mt-1 block text-xs text-mute">Durch Komma und Leerzeichen getrennt, z. B. „10, 25, 50“ – höchstens acht.</span>
+      <span className="mt-1 block text-xs text-mute">{uiText("Durch Komma und Leerzeichen getrennt, z. B. „10, 25, 50“ – höchstens acht.")}</span>
     </label>
   );
 }
@@ -389,13 +390,13 @@ function ChargeSettings({ field, set }: { field: Extract<Field, { type: "amount"
   const select = useEditor((s) => s.select);
   return (
     <>
-      <Select label="Währung" value={field.currency} options={[["EUR", "Euro (€)"], ["CHF", "Franken (CHF)"]]} onChange={(v) => set("currency", v)} />
-      <Toggle label="In die Zahlung übernehmen" hint="Der Betrag wird nach dem Absenden zusammen mit den übrigen Positionen bezahlt." checked={field.charge} onChange={(v) => set("charge", v)} />
+      <Select label={uiText("Währung")} value={field.currency} options={[["EUR", uiText("Euro (€)")], ["CHF", uiText("Franken (CHF)")]]} onChange={(v) => set("currency", v)} />
+      <Toggle label={uiText("In die Zahlung übernehmen")} hint={uiText("Der Betrag wird nach dem Absenden zusammen mit den übrigen Positionen bezahlt.")} checked={field.charge} onChange={(v) => set("charge", v)} />
       {field.charge && !payment.enabled && (
         <p className="rounded-md bg-warn-tint px-2.5 py-2 text-xs text-warn">
-          Die Zahlung ist noch ausgeschaltet.{" "}
+          {uiText("Die Zahlung ist noch ausgeschaltet.")}{" "}
           <button className="font-semibold underline" onClick={() => select({ kind: "payment" })}>
-            Zahlung einrichten
+            {uiText("Zahlung einrichten")}
           </button>
         </p>
       )}
@@ -416,13 +417,13 @@ export function BlockInspector({ blockId }: { blockId: string }) {
   return (
     <Panel title={entry.label} onClose={() => select(null)}>
       {fld && (
-        <Section title="Allgemein">
+        <Section title={uiText("Allgemein")}>
           <TypeSelect field={fld} />
-          <Toggle label="Pflichtfeld" checked={fld.required} onChange={(v) => patch((b) => void (b.required = v))} />
+          <Toggle label={uiText("Pflichtfeld")} checked={fld.required} onChange={(v) => patch((b) => void (b.required = v))} />
           <FieldSettings field={fld} />
           {/* Einfach als Standard: Technisches (Datenkey für Export, Vorbelegung, Formeln) aufklappbar. */}
           <details className="rounded-md border border-line px-2.5 py-1.5" open={!isAutoKey(fld.key, fld.label)}>
-            <summary className="cursor-pointer text-xs font-semibold text-mute">Erweitert: Datenkey</summary>
+            <summary className="cursor-pointer text-xs font-semibold text-mute">{uiText("Erweitert: Datenkey")}</summary>
             <div className="pt-2">
               <KeyEditor key={fld.id} field={fld} def={def} />
             </div>
@@ -430,72 +431,72 @@ export function BlockInspector({ blockId }: { blockId: string }) {
         </Section>
       )}
       {block.type === "heading" && (
-        <Section title="Allgemein">
-          <Select label="Ebene" value={String(block.level) as "1" | "2" | "3"} options={[["1", "Groß"], ["2", "Mittel"], ["3", "Klein"]]} onChange={(v) => patch((b) => void (b.level = Number(v)))} />
+        <Section title={uiText("Allgemein")}>
+          <Select label={uiText("Ebene")} value={String(block.level) as "1" | "2" | "3"} options={[["1", uiText("Groß")], ["2", uiText("Mittel")], ["3", uiText("Klein")]]} onChange={(v) => patch((b) => void (b.level = Number(v)))} />
         </Section>
       )}
       {block.type === "divider" && <DividerSettings block={block} theme={def.theme} />}
       {block.type === "banner" && (
-        <Section title="Allgemein">
-          <Select label="Art" value={block.tone} options={[["info", "Info"], ["success", "Erfolg"], ["warning", "Warnung"], ["danger", "Wichtig"]]} onChange={(v) => patch((b) => void (b.tone = v))} />
+        <Section title={uiText("Allgemein")}>
+          <Select label={uiText("Art")} value={block.tone} options={[["info", uiText("Info")], ["success", uiText("Erfolg")], ["warning", uiText("Warnung")], ["danger", uiText("Wichtig")]]} onChange={(v) => patch((b) => void (b.tone = v))} />
         </Section>
       )}
       {block.type === "image" && (
-        <Section title="Bild">
-          <MediaInput label="Bild" kind="image" value={block.url} onChange={(v) => v && patch((b) => void (b.url = v))} onAsset={(a) => !block.alt && patch((b) => void (b.alt = a.name))} />
-          <TextInput label="Alternativtext (für Screenreader)" value={block.alt} hint="Beschreibe, was zu sehen ist. Leer nur bei reiner Dekoration." onChange={(v) => patch((b) => void (b.alt = v ?? ""))} />
-          <TextInput label="Bildunterschrift (optional)" value={block.caption} onChange={(v) => patch((b) => void (b.caption = v ?? ""))} />
+        <Section title={uiText("Bild")}>
+          <MediaInput label={uiText("Bild")} kind="image" value={block.url} onChange={(v) => v && patch((b) => void (b.url = v))} onAsset={(a) => !block.alt && patch((b) => void (b.alt = a.name))} />
+          <TextInput label={uiText("Alternativtext (für Screenreader)")} value={block.alt} hint={uiText("Beschreibe, was zu sehen ist. Leer nur bei reiner Dekoration.")} onChange={(v) => patch((b) => void (b.alt = v ?? ""))} />
+          <TextInput label={uiText("Bildunterschrift (optional)")} value={block.caption} onChange={(v) => patch((b) => void (b.caption = v ?? ""))} />
         </Section>
       )}
       {block.type === "image" && (
-        <Section title="Darstellung">
+        <Section title={uiText("Darstellung")}>
           <Choice
-            label="Anordnung"
+            label={uiText("Anordnung")}
             value={block.layout}
             options={[
-              ["inline", "Im Text", "Innerhalb der Textbreite"],
-              ["full", "Ganze Breite", "Randlos bis an die Kante"],
-              ["card", "Als Karte", "Mit Rahmen und Unterschrift"],
+              ["inline", uiText("Im Text"), uiText("Innerhalb der Textbreite")],
+              ["full", uiText("Ganze Breite"), uiText("Randlos bis an die Kante")],
+              ["card", uiText("Als Karte"), uiText("Mit Rahmen und Unterschrift")],
             ]}
             onChange={(v) => patch((b) => void (b.layout = v))}
           />
           {block.layout !== "full" && (
             <Select
-              label="Größe"
+              label={uiText("Größe")}
               value={block.size}
               options={[
-                ["small", "Klein (z. B. Logo, Porträt)"],
-                ["medium", "Mittel"],
-                ["large", "Volle Textbreite"],
+                ["small", uiText("Klein (z. B. Logo, Porträt)")],
+                ["medium", uiText("Mittel")],
+                ["large", uiText("Volle Textbreite")],
               ]}
               onChange={(v) => patch((b) => void (b.size = v))}
             />
           )}
           <Select
-            label="Beim Anklicken"
+            label={uiText("Beim Anklicken")}
             value={block.click}
             options={[
-              ["none", "Nichts"],
-              ["zoom", "Groß anzeigen"],
-              ["link", "Link öffnen"],
+              ["none", uiText("Nichts")],
+              ["zoom", uiText("Groß anzeigen")],
+              ["link", uiText("Link öffnen")],
             ]}
             onChange={(v) => patch((b) => void (b.click = v))}
           />
           {block.click === "link" && (
             <TextInput
-              label="Link-Adresse"
+              label={uiText("Link-Adresse")}
               value={block.href}
               placeholder="https://…"
-              hint={block.href && !/^(https?:\/\/|mailto:)/i.test(block.href) ? "Bitte mit https:// beginnen." : "Öffnet in einem neuen Tab."}
+              hint={block.href && !/^(https?:\/\/|mailto:)/i.test(block.href) ? uiText("Bitte mit https:// beginnen.") : uiText("Öffnet in einem neuen Tab.")}
               onChange={(v) => patch((b) => void (v ? (b.href = v.trim()) : delete b.href))}
             />
           )}
         </Section>
       )}
       {block.type === "video" && (
-        <Section title="Video">
+        <Section title={uiText("Video")}>
           <MediaInput
-            label="Videodatei"
+            label={uiText("Videodatei")}
             kind="video"
             value={block.url}
             onChange={(v) => v && patch((b) => void (b.url = v))}
@@ -508,40 +509,40 @@ export function BlockInspector({ blockId }: { blockId: string }) {
               })
             }
           />
-          <TextInput label="Titel" value={block.title} hint="Für Screenreader und als Beschriftung der Vorschau." onChange={(v) => patch((b) => void (b.title = v ?? ""))} />
+          <TextInput label={uiText("Titel")} value={block.title} hint={uiText("Für Screenreader und als Beschriftung der Vorschau.")} onChange={(v) => patch((b) => void (b.title = v ?? ""))} />
           {!/\.(mp4|webm|ogg|ogv|mov|m4v)(\?|#|$)/i.test(block.url) && block.url && !block.url.startsWith("https://example.org/") && (
             <p className="rounded-md bg-warn-tint px-2.5 py-2 text-xs text-warn">
-              Videos von Plattformen wie YouTube werden aus Datenschutzgründen nicht eingebettet, sondern als Link angezeigt. Für die Wiedergabe im Formular eine Videodatei (MP4/WebM) aus der Bibliothek wählen.
+              {uiText("Videos von Plattformen wie YouTube werden aus Datenschutzgründen nicht eingebettet, sondern als Link angezeigt. Für die Wiedergabe im Formular eine Videodatei (MP4/WebM) aus der Bibliothek wählen.")}
             </p>
           )}
-          <MediaInput label="Vorschaubild (optional)" kind="image" value={block.poster} onChange={(v) => patch((b) => void (v ? (b.poster = v) : delete b.poster))} />
+          <MediaInput label={uiText("Vorschaubild (optional)")} kind="image" value={block.poster} onChange={(v) => patch((b) => void (v ? (b.poster = v) : delete b.poster))} />
         </Section>
       )}
       {block.type === "video" && (
-        <Section title="Wiedergabe">
+        <Section title={uiText("Wiedergabe")}>
           <Choice
-            label="Darstellung"
+            label={uiText("Darstellung")}
             value={block.display}
             options={[
-              ["inline", "Im Formular", "Direkt an dieser Stelle abspielen"],
-              ["modal", "Groß im Fenster", "Vorschaubild, das ein großes Fenster öffnet"],
+              ["inline", uiText("Im Formular"), uiText("Direkt an dieser Stelle abspielen")],
+              ["modal", uiText("Groß im Fenster"), uiText("Vorschaubild, das ein großes Fenster öffnet")],
             ]}
             onChange={(v) => patch((b) => void (b.display = v))}
           />
           {block.display === "inline" && (
             <Toggle
-              label="Automatisch starten"
-              hint="Startet stumm, sobald das Formular geöffnet wird (Browser erlauben Ton erst nach einem Klick). Bei „Bewegung reduzieren“ startet es nicht."
+              label={uiText("Automatisch starten")}
+              hint={uiText("Startet stumm, sobald das Formular geöffnet wird (Browser erlauben Ton erst nach einem Klick). Bei „Bewegung reduzieren“ startet es nicht.")}
               checked={block.autoplay}
               onChange={(v) => patch((b) => void (b.autoplay = v))}
             />
           )}
-          <Toggle label="Stumm starten" hint="Ton lässt sich über die Steuerung einschalten." checked={block.muted || (block.display === "inline" && block.autoplay)} onChange={(v) => patch((b) => void (b.muted = v))} />
-          <Toggle label="In Schleife abspielen" checked={block.loop} onChange={(v) => patch((b) => void (b.loop = v))} />
+          <Toggle label={uiText("Stumm starten")} hint={uiText("Ton lässt sich über die Steuerung einschalten.")} checked={block.muted || (block.display === "inline" && block.autoplay)} onChange={(v) => patch((b) => void (b.muted = v))} />
+          <Toggle label={uiText("In Schleife abspielen")} checked={block.loop} onChange={(v) => patch((b) => void (b.loop = v))} />
           {block.display === "inline" && (
             <Toggle
-              label="Steuerung anzeigen"
-              hint={!block.controls && block.autoplay ? "Ohne Steuerung lässt sich ein automatisch startendes Video nicht anhalten – das ist nicht barrierefrei." : "Abspielen, Pause, Lautstärke, Vollbild."}
+              label={uiText("Steuerung anzeigen")}
+              hint={!block.controls && block.autoplay ? uiText("Ohne Steuerung lässt sich ein automatisch startendes Video nicht anhalten – das ist nicht barrierefrei.") : uiText("Abspielen, Pause, Lautstärke, Vollbild.")}
               checked={block.controls}
               onChange={(v) => patch((b) => void (b.controls = v))}
             />
@@ -550,9 +551,9 @@ export function BlockInspector({ blockId }: { blockId: string }) {
       )}
 
       {block.type === "document" && (
-        <Section title="Dokument">
+        <Section title={uiText("Dokument")}>
           <MediaInput
-            label="Datei"
+            label={uiText("Datei")}
             kind="any"
             value={block.url}
             onChange={(v) => v && patch((b) => void (b.url = v))}
@@ -564,18 +565,18 @@ export function BlockInspector({ blockId }: { blockId: string }) {
               })
             }
           />
-          <TextInput label="Titel" value={block.title} onChange={(v) => patch((b) => void (b.title = v ?? ""))} />
+          <TextInput label={uiText("Titel")} value={block.title} onChange={(v) => patch((b) => void (b.title = v ?? ""))} />
           <Select
-            label="Darstellung"
+            label={uiText("Darstellung")}
             value={block.display}
             options={[
-              ["embed", "Im Formular anzeigen (PDF) + „Groß anzeigen“"],
-              ["modal", "Als Karte, öffnet groß im Fenster (PDF)"],
-              ["link", "Nur als Link"],
+              ["embed", uiText("Im Formular anzeigen (PDF) + „Groß anzeigen“")],
+              ["modal", uiText("Als Karte, öffnet groß im Fenster (PDF)")],
+              ["link", uiText("Nur als Link")],
             ]}
             onChange={(v) => patch((b) => void (b.display = v))}
           />
-          <p className="text-xs text-mute">Auf dem Handy erscheint immer nur der Link – dort zeigen viele Browser eingebettete PDFs unvollständig an.</p>
+          <p className="text-xs text-mute">{uiText("Auf dem Handy erscheint immer nur der Link – dort zeigen viele Browser eingebettete PDFs unvollständig an.")}</p>
           <button
             className="btn-outline h-8"
             onClick={() =>
@@ -586,8 +587,8 @@ export function BlockInspector({ blockId }: { blockId: string }) {
                   d,
                   {
                     ...(catalogFor("consent").create() as Block),
-                    label: "Bestätigung",
-                    consentText: `Ich habe „${block.title}“ gelesen und bin einverstanden.`,
+                    label: uiText("Bestätigung"),
+                    consentText: uiText("Ich habe „{0}“ gelesen und bin einverstanden.", block.title),
                     required: true,
                   } as Block,
                   loc.pageIndex,
@@ -596,32 +597,32 @@ export function BlockInspector({ blockId }: { blockId: string }) {
               })
             }
           >
-            Bestätigungs-Haken darunter einfügen
+            {uiText("Bestätigungs-Haken darunter einfügen")}
           </button>
         </Section>
       )}
 
-      <Section title="Sichtbarkeit">
+      <Section title={uiText("Sichtbarkeit")}>
         <ConditionEditor
           value={block.visibleIf}
           sources={{ def, fields: fieldsBefore(def, loc.pageIndex, loc.blockIndex) }}
-          emptyLabel="Immer sichtbar."
+          emptyLabel={uiText("Immer sichtbar.")}
           onChange={(c) => patch((b) => void (c ? (b.visibleIf = c) : delete b.visibleIf), `vis:${blockId}`)}
         />
       </Section>
 
       {isField(block) && def.settings.selfEditDays !== undefined && (
-        <Section title="Selbstbearbeitung">
+        <Section title={uiText("Selbstbearbeitung")}>
           {["consent", "signature", "sepa", "poll"].includes(block.type) ? (
-            <p className="text-xs text-mute">Diese Angabe ist über den Link aus der Bestätigung nur sichtbar, nicht änderbar.</p>
+            <p className="text-xs text-mute">{uiText("Diese Angabe ist über den Link aus der Bestätigung nur sichtbar, nicht änderbar.")}</p>
           ) : (
             <Select
-              label="Über den Link aus der Bestätigung"
+              label={uiText("Über den Link aus der Bestätigung")}
               value={block.selfEdit ?? "edit"}
               options={[
-                ["edit", "Änderbar"],
-                ["readonly", "Nur anzeigen"],
-                ["hidden", "Ausblenden"],
+                ["edit", uiText("Änderbar")],
+                ["readonly", uiText("Nur anzeigen")],
+                ["hidden", uiText("Ausblenden")],
               ]}
               onChange={(v) => patch((b) => void (v === "edit" ? delete (b as { selfEdit?: string }).selfEdit : ((b as { selfEdit?: string }).selfEdit = v)))}
             />
@@ -630,11 +631,11 @@ export function BlockInspector({ blockId }: { blockId: string }) {
       )}
 
       {def.pages.length > 1 && (
-        <Section title="Seite">
+        <Section title={uiText("Seite")}>
           <Select
-            label="Auf Seite verschieben"
+            label={uiText("Auf Seite verschieben")}
             value={String(loc.pageIndex)}
-            options={def.pages.map((p, i) => [String(i), `Seite ${i + 1}${p.title ? ` – ${p.title}` : ""}`])}
+            options={def.pages.map((p, i) => [String(i), uiText("Seite {0}{1}", i + 1, p.title ? ` – ${p.title}` : "")])}
             onChange={(v) => change((d) => ops.moveBlock(d, blockId, Number(v), d.pages[Number(v)]!.blocks.length))}
           />
         </Section>
@@ -649,7 +650,7 @@ export function BlockInspector({ blockId }: { blockId: string }) {
             select(null);
           }}
         >
-          <Trash2 size={15} /> Element löschen
+          <Trash2 size={15} /> {uiText("Element löschen")}
         </button>
       </div>
     </Panel>
@@ -664,7 +665,7 @@ function TypeSelect({ field }: { field: Field }) {
   if (types.length < 2) return null;
   return (
     <label className="block">
-      <span className="label">Fragetyp</span>
+      <span className="label">{uiText("Fragetyp")}</span>
       <select
         className="input"
         value={field.type}

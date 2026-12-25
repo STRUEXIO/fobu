@@ -45,7 +45,7 @@ docker compose -p recovered run --rm --no-deps -T api tar -C /data -xzf - < "$de
 docker compose -p recovered up -d --wait
 ```
 
-Check login, response counts, a known attachment and a new upload as API user 1000. Use a new shell for production. For upgrades back up first, review [changes](../../CHANGES.md), compare Compose files, run `docker compose pull` and `docker compose up -d --wait`. Roll back with matching data and images if migrations changed the schema. Never remove volumes as an upgrade step.
+Check login, response counts, a known attachment and a new upload as API user 1000. Use a new shell for production. For upgrades back up first, review changes, compare Compose files, run `docker compose pull` and `docker compose up -d --wait`. Roll back with matching data and images if migrations changed the schema. Never remove volumes as an upgrade step.
 
 ## Troubleshoot
 

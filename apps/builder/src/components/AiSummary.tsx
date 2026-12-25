@@ -1,11 +1,12 @@
+import { uiText } from "../lib/editorLanguage";
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { api, ApiError, type TextSummary } from "../lib/api";
 
 const TONE: Record<TextSummary["themes"][number]["tone"], [string, string]> = {
-  positiv: ["positiv", "bg-fobu-tint text-fobu-deep"],
-  negativ: ["kritisch", "bg-danger-tint text-danger"],
-  gemischt: ["gemischt", "bg-warn-tint text-warn"],
+  positiv: [uiText("positiv"), "bg-fobu-tint text-fobu-deep"],
+  negativ: [uiText("kritisch"), "bg-danger-tint text-danger"],
+  gemischt: [uiText("gemischt"), "bg-warn-tint text-warn"],
   neutral: ["neutral", "bg-desk text-ink-soft"],
 };
 
@@ -24,7 +25,7 @@ export function AiSummary({ formId, fieldId, query, answered }: { formId: string
       setData(await api.aiSummarize(formId, fieldId, query));
       setState("done");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Zusammenfassung fehlgeschlagen.");
+      setError(e instanceof ApiError ? e.message : uiText("Zusammenfassung fehlgeschlagen."));
       setState("error");
     }
   };
@@ -35,7 +36,7 @@ export function AiSummary({ formId, fieldId, query, answered }: { formId: string
       {state === "idle" || state === "error" ? (
         <>
           <button className="btn-outline h-8" onClick={() => (sessionStorage.getItem(NOTICE_KEY) ? void run() : setState("confirm"))}>
-            <Sparkles size={14} /> Mit KI zusammenfassen
+            <Sparkles size={14} /> {uiText("Mit KI zusammenfassen")}
           </button>
           {state === "error" && (
             <p role="alert" className="mt-2 text-sm text-danger">
@@ -46,27 +47,26 @@ export function AiSummary({ formId, fieldId, query, answered }: { formId: string
       ) : state === "confirm" ? (
         <div role="alertdialog" aria-labelledby={`ai-n-${fieldId}`} className="rounded-md bg-desk/70 p-3 text-sm">
           <p id={`ai-n-${fieldId}`}>
-            Die Antworten dieser Frage (im gewählten Zeitraum) werden zur Auswertung an die KI von Anthropic übertragen. E-Mail-Adressen, Telefonnummern und Links werden vorher entfernt. Weise in deiner
-            Datenschutzerklärung darauf hin, wenn Antworten personenbezogen sein können.
+            {uiText("Die Antworten dieser Frage (im gewählten Zeitraum) werden zur Auswertung an die KI von Anthropic übertragen. E-Mail-Adressen, Telefonnummern und Links werden vorher entfernt. Weise in deiner Datenschutzerklärung darauf hin, wenn Antworten personenbezogen sein können.")}
           </p>
           <div className="mt-2 flex gap-2">
             <button className="btn-primary h-8" onClick={() => void run()}>
-              Verstanden, zusammenfassen
+              {uiText("Verstanden, zusammenfassen")}
             </button>
             <button className="btn-ghost h-8" onClick={() => setState("idle")}>
-              Abbrechen
+              {uiText("Abbrechen")}
             </button>
           </div>
         </div>
       ) : state === "busy" ? (
         <p role="status" className="flex items-center gap-2 text-sm text-mute">
-          <Sparkles size={14} className="animate-pulse text-fobu" aria-hidden="true" /> Antworten werden ausgewertet …
+          <Sparkles size={14} className="animate-pulse text-fobu" aria-hidden="true" /> {uiText("Antworten werden ausgewertet …")}
         </p>
       ) : (
         data && (
           <div className="space-y-3">
             <h4 className="flex items-center gap-1.5 text-xs font-semibold text-mute">
-              <Sparkles size={13} className="text-fobu" aria-hidden="true" /> KI-Zusammenfassung · {data.analysed} {data.analysed < data.total ? `von ${data.total} ` : ""}Antworten
+              <Sparkles size={13} className="text-fobu" aria-hidden="true" /> {uiText("KI-Zusammenfassung ·")} {data.analysed} {data.analysed < data.total ? (uiText("von insgesamt {0}", data.total) + " ") : ""}{uiText("Antworten")}
             </h4>
             <p className="text-sm">{data.overview}</p>
             <ol className="space-y-2.5">
@@ -75,7 +75,7 @@ export function AiSummary({ formId, fieldId, query, answered }: { formId: string
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{th.title}</span>
                     <span className={`rounded-full px-2 text-[11px] font-semibold ${TONE[th.tone][1]}`}>{TONE[th.tone][0]}</span>
-                    <span className="ml-auto text-xs tabular-nums text-mute">ca. {th.count}×</span>
+                    <span className="ml-auto text-xs tabular-nums text-mute">{uiText("ca.")} {th.count}×</span>
                   </div>
                   <p className="mt-1 text-sm text-ink-soft">{th.description}</p>
                   {th.quotes.length > 0 && (
@@ -90,9 +90,9 @@ export function AiSummary({ formId, fieldId, query, answered }: { formId: string
                 </li>
               ))}
             </ol>
-            <p className="text-xs text-mute">KI-generiert – Häufigkeiten sind Schätzungen, Zitate sind gegen die Antworten geprüft.</p>
+            <p className="text-xs text-mute">{uiText("KI-generiert – Häufigkeiten sind Schätzungen, Zitate sind gegen die Antworten geprüft.")}</p>
             <button className="btn-ghost h-7 text-xs" onClick={() => void run()}>
-              Neu zusammenfassen
+              {uiText("Neu zusammenfassen")}
             </button>
           </div>
         )

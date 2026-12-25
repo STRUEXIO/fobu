@@ -1693,10 +1693,9 @@ body {
 
 /* Sprachauswahl */
 .fb-lang {
-  position: absolute;
-  top: 0.75rem;
-  inset-inline-end: 0.75rem;
-  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem 0.75rem 0;
 }
 .fb-lang-select {
   font: inherit;

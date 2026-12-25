@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import {
@@ -174,7 +175,7 @@ export function LivePage({ formId }: { formId: string }) {
 
   useEffect(() => {
     if (data)
-      document.title = `${remote ? "Steuerung" : "Live"} · ${data.title}`;
+      document.title = `${remote ? uiText("Steuerung") : uiText("Live")} · ${data.title}`;
   }, [data?.title, remote]);
 
   if (!data)
@@ -183,7 +184,7 @@ export function LivePage({ formId }: { formId: string }) {
         {error ? (
           <p className="lv-error">{error}</p>
         ) : (
-          <p aria-busy="true">Lädt …</p>
+          <p aria-busy="true">{uiText("Lädt …")}</p>
         )}
       </div>
     );
@@ -192,14 +193,14 @@ export function LivePage({ formId }: { formId: string }) {
     return (
       <div className="lv-root lv-center">
         <div className="lv-panel">
-          <h1>Live-Abstimmung</h1>
+          <h1>{uiText("Live-Abstimmung")}</h1>
           <p>
             {!data.enabled
-              ? "Für dieses Formular ist die Live-Abstimmung noch nicht eingeschaltet: im Editor unter Mehr › Einstellungen › Live-Abstimmung (Beamer)."
-              : "Bitte das Formular zuerst veröffentlichen."}
+              ? uiText("Für dieses Formular ist die Live-Abstimmung noch nicht eingeschaltet: im Editor unter Mehr › Einstellungen › Live-Abstimmung (Beamer).")
+              : uiText("Bitte das Formular zuerst veröffentlichen.")}
           </p>
           <a className="lv-btn" href={`/app/forms/${formId}`}>
-            Zum Editor
+            {uiText("Zum Editor")}
           </a>
         </div>
       </div>
@@ -241,19 +242,19 @@ export function LivePage({ formId }: { formId: string }) {
             type="button"
             className="lv-join"
             onClick={() => setBigQr(true)}
-            title="QR-Code groß zeigen (Q)"
+            title={uiText("QR-Code groß zeigen (Q)")}
           >
             <span
               className="lv-join-qr"
               dangerouslySetInnerHTML={{ __html: qr }}
             />
             <span>
-              Mitmachen: <b>{host}</b>
+              {uiText("Mitmachen:")} <b>{host}</b>
             </span>
           </button>
         )}
         <div className="lv-count" aria-live="polite">
-          <b>{st.participants}</b> dabei
+          <b>{st.participants}</b> {uiText("dabei")}
         </div>
       </header>
 
@@ -265,7 +266,7 @@ export function LivePage({ formId }: { formId: string }) {
         ) : data.question && data.results ? (
           <QuestionView data={data} showAll={showAll} />
         ) : (
-          <p className="lv-muted">Keine Frage ausgewählt.</p>
+          <p className="lv-muted">{uiText("Keine Frage ausgewählt.")}</p>
         )}
       </main>
 
@@ -273,7 +274,7 @@ export function LivePage({ formId }: { formId: string }) {
         <div
           className="lv-qrlayer"
           role="dialog"
-          aria-label="QR-Code zum Mitmachen"
+          aria-label={uiText("QR-Code zum Mitmachen")}
           onClick={() => setBigQr(false)}
         >
           <div className="lv-qrbig" dangerouslySetInnerHTML={{ __html: qr }} />
@@ -281,11 +282,11 @@ export function LivePage({ formId }: { formId: string }) {
         </div>
       )}
 
-      <nav className="lv-bar" aria-label="Steuerung">
+      <nav className="lv-bar" aria-label={uiText("Steuerung")}>
         <a
           className="lv-icon"
           href={`/app/forms/${formId}`}
-          title="Zurück zum Editor"
+          title={uiText("Zurück zum Editor")}
         >
           <ArrowLeft size={18} aria-hidden="true" />
         </a>
@@ -294,15 +295,15 @@ export function LivePage({ formId }: { formId: string }) {
           className="lv-icon"
           onClick={() => void act("prev")}
           disabled={busy || st.status === "lobby"}
-          title="Zurück (←)"
+          title={uiText("Zurück (←)")}
         >
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
         <span className="lv-pos">
           {st.status === "lobby"
-            ? "Start"
+            ? uiText("Start")
             : st.status === "ended"
-              ? "Ende"
+              ? uiText("Ende")
               : `${st.index + 1} / ${st.total}`}
         </span>
         <button
@@ -310,13 +311,13 @@ export function LivePage({ formId }: { formId: string }) {
           className="lv-btn"
           onClick={() => void act("next")}
           disabled={busy || st.status === "ended"}
-          title="Weiter (→ oder Leertaste)"
+          title={uiText("Weiter (→ oder Leertaste)")}
         >
           {st.status === "lobby"
-            ? "Erste Frage"
+            ? uiText("Erste Frage")
             : st.index + 1 >= st.total
-              ? "Beenden"
-              : "Weiter"}{" "}
+              ? uiText("Beenden")
+              : uiText("Weiter")}{" "}
           <ChevronRight size={18} aria-hidden="true" />
         </button>
         {st.status !== "lobby" && st.status !== "ended" && (st.quiz || st.pacing === "presenter") && (
@@ -324,14 +325,14 @@ export function LivePage({ formId }: { formId: string }) {
             type="button"
             className="lv-ghost"
             onClick={() => void act(st.status === "reveal" ? "hide" : "reveal")}
-            title={st.quiz ? "Auflösen (R)" : st.status === "reveal" ? "Abstimmung wieder öffnen (R)" : "Abstimmung schließen und Ergebnis zeigen (R)"}
+            title={st.quiz ? uiText("Auflösen (R)") : st.status === "reveal" ? uiText("Abstimmung wieder öffnen (R)") : uiText("Abstimmung schließen und Ergebnis zeigen (R)")}
           >
-            {st.status === "reveal" ? (st.quiz ? "Frage wieder öffnen" : "Wieder öffnen") : st.quiz ? "Auflösen" : "Aufdecken"}
+            {st.status === "reveal" ? (st.quiz ? uiText("Frage wieder öffnen") : uiText("Wieder öffnen")) : st.quiz ? uiText("Auflösen") : uiText("Aufdecken")}
           </button>
         )}
         {hasPodium(data) && (
-          <button type="button" className="lv-ghost" onClick={() => setShowAll((a) => !a)} title="Siegertreppchen oder alle Ergebnisse (A)">
-            {showAll ? "Siegertreppchen" : "Alle Ergebnisse"}
+          <button type="button" className="lv-ghost" onClick={() => setShowAll((a) => !a)} title={uiText("Siegertreppchen oder alle Ergebnisse (A)")}>
+            {showAll ? uiText("Siegertreppchen") : uiText("Alle Ergebnisse")}
           </button>
         )}
         {view && st.status === "question" && (
@@ -342,7 +343,7 @@ export function LivePage({ formId }: { formId: string }) {
           type="button"
           className="lv-icon"
           onClick={() => setBigQr((q) => !q)}
-          title="QR-Code (Q)"
+          title={uiText("QR-Code (Q)")}
         >
           <QrCode size={18} aria-hidden="true" />
         </button>
@@ -350,7 +351,7 @@ export function LivePage({ formId }: { formId: string }) {
           className="lv-icon"
           href={`/app/forms/${formId}/live?view=steuerung`}
           target="fobu-steuerung"
-          title="Steuerung in neuem Fenster (z. B. auf dem Handy)"
+          title={uiText("Steuerung in neuem Fenster (z. B. auf dem Handy)")}
         >
           <MonitorUp size={18} aria-hidden="true" />
         </a>
@@ -358,7 +359,7 @@ export function LivePage({ formId }: { formId: string }) {
           type="button"
           className="lv-icon"
           onClick={() => void toggleFullscreen()}
-          title="Vollbild (F)"
+          title={uiText("Vollbild (F)")}
         >
           <Maximize size={18} aria-hidden="true" />
         </button>
@@ -369,18 +370,18 @@ export function LivePage({ formId }: { formId: string }) {
             onClick={() => void start()}
             disabled={busy}
           >
-            <RotateCcw size={16} aria-hidden="true" /> Neue Runde
+            <RotateCcw size={16} aria-hidden="true" /> {uiText("Neue Runde")}
           </button>
         ) : (
           <button
             type="button"
             className="lv-ghost"
             onClick={() =>
-              confirm("Live-Abstimmung beenden?") && void act("end")
+              confirm(uiText("Live-Abstimmung beenden?")) && void act("end")
             }
             disabled={busy}
           >
-            <Square size={14} aria-hidden="true" /> Beenden
+            <Square size={14} aria-hidden="true" /> {uiText("Beenden")}
           </button>
         )}
       </nav>
@@ -418,13 +419,13 @@ function StartScreen({
   return (
     <div className="lv-root lv-center">
       <div className="lv-panel">
-        <p className="lv-kicker">Live-Abstimmung</p>
+        <p className="lv-kicker">{uiText("Live-Abstimmung")}</p>
         <h1>{data.title}</h1>
         <p>
           {data.questions.length}{" "}
-          {data.questions.length === 1 ? "Frage" : "Fragen"} ·{" "}
-          {data.quiz ? "Quiz mit Rangliste" : "Umfrage"} ·{" "}
-          {data.pacing === "presenter" ? "Frage für Frage" : "eigenes Tempo"}
+          {data.questions.length === 1 ? uiText("Frage") : uiText("Fragen")} ·{" "}
+          {data.quiz ? uiText("Quiz mit Rangliste") : uiText("Umfrage")} ·{" "}
+          {data.pacing === "presenter" ? uiText("Frage für Frage") : uiText("eigenes Tempo")}
         </p>
         <button
           type="button"
@@ -432,15 +433,14 @@ function StartScreen({
           onClick={onStart}
           disabled={busy}
         >
-          <Play size={20} aria-hidden="true" /> Live-Abstimmung starten
+          <Play size={20} aria-hidden="true" /> {uiText("Live-Abstimmung starten")}
         </button>
         <p className="lv-muted">
-          Danach erscheint ein großer QR-Code zum Mitmachen. Am besten dieses
-          Fenster auf den Beamer ziehen und mit F ins Vollbild schalten.
+          {uiText("Danach erscheint ein großer QR-Code zum Mitmachen. Am besten dieses Fenster auf den Beamer ziehen und mit F ins Vollbild schalten.")}
         </p>
         {error && <p className="lv-error">{error}</p>}
         <a className="lv-link" href={`/app/forms/${formId}`}>
-          Zurück zum Editor
+          {uiText("Zurück zum Editor")}
         </a>
       </div>
     </div>
@@ -460,20 +460,19 @@ function Lobby({
     <div className="lv-lobby">
       <div className="lv-qr" dangerouslySetInnerHTML={{ __html: qr }} />
       <div className="lv-lobby-text">
-        <p className="lv-kicker">Mitmachen</p>
+        <p className="lv-kicker">{uiText("Mitmachen")}</p>
         <p className="lv-host">{host}</p>
         <p className="lv-hint">
-          QR-Code mit der Handykamera scannen oder Adresse im Browser öffnen.
+          {uiText("QR-Code mit der Handykamera scannen oder Adresse im Browser öffnen.")}
         </p>
         <p className="lv-lobby-count">
           <b>{data.state?.participants ?? 0}</b>{" "}
-          {data.state?.participants === 1 ? "Person ist" : "Personen sind"}{" "}
-          dabei
+          {data.state?.participants === 1 ? uiText("Person ist") : uiText("Personen sind")}{" "}
+          {uiText("dabei")}
         </p>
         {data.quiz && (
           <p className="lv-hint">
-            Quiz: Spitzname eingeben – schnelle richtige Antworten bringen mehr
-            Punkte.
+            {uiText("Quiz: Spitzname eingeben – schnelle richtige Antworten bringen mehr Punkte.")}
           </p>
         )}
       </div>
@@ -498,7 +497,7 @@ function Countdown({ remaining, limit }: { remaining: number; limit: number }) {
     <div
       className={`lv-timer${secs <= 5 ? " is-low" : ""}`}
       role="timer"
-      aria-label={`${secs} Sekunden`}
+      aria-label={uiText("{0} Sekunden", secs)}
     >
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r="16" className="lv-timer-bg" />
@@ -518,15 +517,15 @@ function Countdown({ remaining, limit }: { remaining: number; limit: number }) {
 type ResultsMode = "show" | "blur" | "hide";
 
 const MODES: Array<{ id: ResultsMode; label: string; key: string; Icon: typeof Eye }> = [
-  { id: "show", label: "Zeigen", key: "", Icon: Eye },
-  { id: "blur", label: "Verpixelt", key: "P", Icon: Grid3x3 },
-  { id: "hide", label: "Aus", key: "H", Icon: EyeOff },
+  { id: "show", get label() { return uiText("Zeigen"); }, key: "", Icon: Eye },
+  { id: "blur", get label() { return uiText("Verpixelt"); }, key: "P", Icon: Grid3x3 },
+  { id: "hide", get label() { return uiText("Aus"); }, key: "H", Icon: EyeOff },
 ];
 
 /** Ergebnisse am Beamer: zeigen, verpixeln (nur die Menge ist zu sehen) oder ausblenden – am Beamer und in der Steuerung. */
 function ResultsSwitch({ value, onChange, busy, wide }: { value: ResultsMode; onChange: (v: ResultsMode) => void; busy: boolean; wide?: boolean }) {
   return (
-    <div className={`lv-seg${wide ? " lv-wide" : ""}`} role="radiogroup" aria-label="Ergebnisse am Beamer">
+    <div className={`lv-seg${wide ? " lv-wide" : ""}`} role="radiogroup" aria-label={uiText("Ergebnisse am Beamer")}>
       {MODES.map(({ id, label, key, Icon }) => (
         <button
           key={id}
@@ -536,7 +535,7 @@ function ResultsSwitch({ value, onChange, busy, wide }: { value: ResultsMode; on
           className={value === id ? "is-on" : ""}
           disabled={busy}
           onClick={() => value !== id && onChange(id)}
-          title={`Ergebnisse ${id === "show" ? "zeigen" : id === "blur" ? "verpixeln – man sieht, wie viele abgestimmt haben, aber nicht wofür" : "ausblenden"}${key ? ` (${key})` : ""}`}
+          title={uiText("Ergebnisse {0}{1}", id === "show" ? uiText("zeigen") : id === "blur" ? uiText("verpixeln – man sieht, wie viele abgestimmt haben, aber nicht wofür") : uiText("ausblenden"), key ? ` (${key})` : "")}
         >
           <Icon size={16} aria-hidden="true" /> {label}
         </button>
@@ -557,19 +556,19 @@ function Mosaic({ data }: { data: LiveView }) {
   return (
     <div className="lv-mosaic-wrap">
       {q.choices && q.choices.length > 0 && (
-        <ul className="lv-chips" aria-label="Antwortmöglichkeiten">
+        <ul className="lv-chips" aria-label={uiText("Antwortmöglichkeiten")}>
           {q.choices.map((c) => (
             <li key={c.id}>{c.label}</li>
           ))}
         </ul>
       )}
-      <div className="lv-mosaic" style={{ "--cell": cells <= 24 ? "2.6rem" : cells <= 80 ? "1.7rem" : "1.1rem" } as CSSProperties} role="img" aria-label={`${n} ${n === 1 ? "Antwort" : "Antworten"} – Ergebnis noch verdeckt`}>
+      <div className="lv-mosaic" style={{ "--cell": cells <= 24 ? "2.6rem" : cells <= 80 ? "1.7rem" : "1.1rem" } as CSSProperties} role="img" aria-label={uiText("{0} {1} – Ergebnis noch verdeckt", n, n === 1 ? uiText("Antwort") : uiText("Antworten"))}>
         {Array.from({ length: cells }, (_, i) => (
           <span key={i} style={{ background: color(i) }} />
         ))}
       </div>
       <p className="lv-muted">
-        Ergebnis noch verdeckt{per > 1 ? ` · ein Kästchen = ${per} Antworten` : ""}
+        {uiText("Ergebnis noch verdeckt")}{per > 1 ? (" " + uiText("· ein Kästchen = {0} Antworten", per)) : ""}
       </p>
     </div>
   );
@@ -594,17 +593,17 @@ function QuestionView({ data, showAll }: { data: LiveView; showAll: boolean }) {
     >
       <div className="lv-qhead">
         <p className="lv-kicker">
-          Frage {st.index + 1} von {st.total}
+          {uiText("Frage")} {st.index + 1} {uiText("von")} {st.total}
         </p>
         <h1 className="lv-qtitle">{plain(q.label)}</h1>
         <p className="lv-answered">
-          <b>{r.answered}</b> {r.answered === 1 ? "Antwort" : "Antworten"}
-          {st.participants > 0 && ` von ${st.participants}`}
+          <b>{r.answered}</b> {r.answered === 1 ? uiText("Antwort") : uiText("Antworten")}
+          {st.participants > 0 && uiText(" von {0}", st.participants)}
           {reveal &&
             st.quiz &&
             r.correct.length > 0 &&
-            ` · ${r.rightCount} richtig`}
-          {reveal && !st.quiz && " · Abstimmung beendet"}
+            (" " + uiText("· {0} richtig", r.rightCount))}
+          {reveal && !st.quiz && (" " + uiText("· Abstimmung beendet"))}
         </p>
         {st.status === "question" &&
           st.remainingMs !== null &&
@@ -614,7 +613,7 @@ function QuestionView({ data, showAll }: { data: LiveView; showAll: boolean }) {
       </div>
       <div className="lv-body">
         {view === "hide" ? (
-          <p className="lv-muted lv-hidden">Ergebnisse ausgeblendet</p>
+          <p className="lv-muted lv-hidden">{uiText("Ergebnisse ausgeblendet")}</p>
         ) : view === "blur" ? (
           <Mosaic data={data} />
         ) : quizHidden ? (
@@ -669,13 +668,13 @@ function Results({ data }: { data: LiveView }) {
             ? "–"
             : `${s.score > 0 ? "+" : ""}${s.score}`
           : s.stats
-            ? s.stats.mean.toLocaleString("de-DE", { maximumFractionDigits: 1 })
+            ? s.stats.mean.toLocaleString(uiRegion(), { maximumFractionDigits: 1 })
             : "–";
       return (
         <div className="lv-scale">
           <div className="lv-bignum">
             <b>{big}</b>
-            <span>{s.kind === "nps" ? "NPS" : "Durchschnitt"}</span>
+            <span>{s.kind === "nps" ? "NPS" : uiText("Durchschnitt")}</span>
           </div>
           <div className="lv-cols">
             {rows.map((row) => (
@@ -698,22 +697,22 @@ function Results({ data }: { data: LiveView }) {
           <div className="lv-bignum">
             <b>
               {s.stats
-                ? s.stats.mean.toLocaleString("de-DE", {
+                ? s.stats.mean.toLocaleString(uiRegion(), {
                     maximumFractionDigits: 1,
                   })
                 : "–"}
             </b>
             <span>
-              Durchschnitt
+              {uiText("Durchschnitt")}
               {s.stats
-                ? ` · Median ${s.stats.median.toLocaleString("de-DE")}`
+                ? (" " + uiText("· Median {0}", s.stats.median.toLocaleString(uiRegion())))
                 : ""}
             </span>
           </div>
         </div>
       );
     default:
-      return <p className="lv-muted">{r.answered} Antworten</p>;
+      return <p className="lv-muted">{r.answered} {uiText("Antworten")}</p>;
   }
 }
 
@@ -751,7 +750,7 @@ function ChoiceBars({ data }: { data: LiveView }) {
         return (
           <li key={row.id} className={reveal && r.correct.length ? (right ? "is-right" : "is-wrong") : ""}>
             <span className="lv-bar-label">
-              {reveal && right && <span aria-label="richtig">✓ </span>}
+              {reveal && right && <span aria-label={uiText("richtig")}>✓ </span>}
               {row.label}
             </span>
             <span className="lv-bar-track">
@@ -764,8 +763,8 @@ function ChoiceBars({ data }: { data: LiveView }) {
         );
       })}
       {rest > 0 && (
-        <li className="lv-more" aria-label={`${rest} weitere Optionen nicht angezeigt`}>
-          + {rest} {rest === 1 ? "weitere Option" : "weitere Optionen"}
+        <li className="lv-more" aria-label={uiText("{0} weitere Optionen nicht angezeigt", rest)}>
+          + {rest} {rest === 1 ? uiText("weitere Option") : uiText("weitere Optionen")}
         </li>
       )}
     </ul>
@@ -779,7 +778,7 @@ function TextResults({ data }: { data: LiveView }) {
     if (!words.length)
       return (
         <p className="lv-muted lv-hidden">
-          Noch keine Antworten – die Wortwolke wächst mit jeder Antwort.
+          {uiText("Noch keine Antworten – die Wortwolke wächst mit jeder Antwort.")}
         </p>
       );
     const max = Math.max(...words.map((w) => w.count));
@@ -787,7 +786,7 @@ function TextResults({ data }: { data: LiveView }) {
     const ordered: typeof words = [];
     words.forEach((w, i) => (i % 2 ? ordered.push(w) : ordered.unshift(w)));
     return (
-      <div className="lv-cloud" aria-label="Wortwolke">
+      <div className="lv-cloud" aria-label={uiText("Wortwolke")}>
         {ordered.map((w, i) => (
           <span
             key={w.text}
@@ -813,8 +812,8 @@ function TextResults({ data }: { data: LiveView }) {
     return (
       <p className="lv-muted lv-hidden">
         {r.display === "moderated"
-          ? "Noch nichts freigegeben – Freigabe in der Steuerung."
-          : "Noch keine Antworten."}
+          ? uiText("Noch nichts freigegeben – Freigabe in der Steuerung.")
+          : uiText("Noch keine Antworten.")}
       </p>
     );
   return (
@@ -837,23 +836,23 @@ function ChoicePodium({ data }: { data: LiveView }) {
   const s = data.results!.summary;
   if (s.kind !== "choice") return null;
   const places = podiumPlaces(s.rows);
-  if (!places.length) return <p className="lv-muted lv-hidden">Noch keine Stimmen.</p>;
+  if (!places.length) return <p className="lv-muted lv-hidden">{uiText("Noch keine Stimmen.")}</p>;
   const order = [places[1], places[0], places[2]];
   return (
     <div className="lv-end lv-poll-end">
-      <div className="lv-podium is-poll" role="list" aria-label="Siegertreppchen">
+      <div className="lv-podium is-poll" role="list" aria-label={uiText("Siegertreppchen")}>
         {order.map((p, i) =>
           p ? (
-            <div key={p.rank} role="listitem" className={`lv-step lv-step-${p.rank}`} aria-label={`Platz ${p.rank}: ${p.labels.join(", ")} – ${p.count} ${p.count === 1 ? "Stimme" : "Stimmen"}`}>
+            <div key={p.rank} role="listitem" className={`lv-step lv-step-${p.rank}`} aria-label={uiText("Platz {0}: {1} – {2} {3}", p.rank, p.labels.join(", "), p.count, p.count === 1 ? uiText("Stimme") : uiText("Stimmen"))}>
               <span className="lv-medal" aria-hidden="true">{["🥇", "🥈", "🥉"][p.rank - 1]}</span>
               <span className="lv-winner">
                 {p.labels.slice(0, 4).map((l) => (
                   <span key={l}>{l}</span>
                 ))}
-                {p.labels.length > 4 && <small>+ {p.labels.length - 4} weitere</small>}
+                {p.labels.length > 4 && <small>+ {p.labels.length - 4} {uiText("weitere")}</small>}
               </span>
               <span className="lv-pts">
-                {p.count} {p.count === 1 ? "Stimme" : "Stimmen"}
+                {p.count} {p.count === 1 ? uiText("Stimme") : uiText("Stimmen")}
               </span>
               <span className="lv-block">{p.rank}</span>
             </div>
@@ -868,12 +867,12 @@ function ChoicePodium({ data }: { data: LiveView }) {
 
 function Leaderboard({ rows }: { rows: NonNullable<LiveView["leaderboard"]> }) {
   return (
-    <ol className="lv-board" aria-label="Rangliste">
+    <ol className="lv-board" aria-label={uiText("Rangliste")}>
       {rows.map((r) => (
         <li key={r.id}>
           <span className="lv-rank">{r.rank}</span>
           <span className="lv-nick">{r.nickname}</span>
-          <span className="lv-pts">{r.points.toLocaleString("de-DE")}</span>
+          <span className="lv-pts">{r.points.toLocaleString(uiRegion())}</span>
         </li>
       ))}
     </ol>
@@ -886,7 +885,7 @@ function Ended({ data }: { data: LiveView }) {
     const podium = [board[1], board[0], board[2]];
     return (
       <div className="lv-end">
-        <h1 className="lv-qtitle">Siegertreppchen</h1>
+        <h1 className="lv-qtitle">{uiText("Siegertreppchen")}</h1>
         <div className="lv-podium">
           {podium.map((p, i) =>
             p ? (
@@ -894,7 +893,7 @@ function Ended({ data }: { data: LiveView }) {
                 <span className="lv-medal">{["🥈", "🥇", "🥉"][i]}</span>
                 <span className="lv-nick">{p.nickname}</span>
                 <span className="lv-pts">
-                  {p.points.toLocaleString("de-DE")}
+                  {p.points.toLocaleString(uiRegion())}
                 </span>
                 <span className="lv-block">{p.rank}</span>
               </div>
@@ -909,9 +908,9 @@ function Ended({ data }: { data: LiveView }) {
   }
   return (
     <div className="lv-end">
-      <h1 className="lv-qtitle">Danke fürs Mitmachen!</h1>
+      <h1 className="lv-qtitle">{uiText("Danke fürs Mitmachen!")}</h1>
       <p className="lv-muted">
-        {data.state?.participants ?? 0} Personen haben teilgenommen.
+        {data.state?.participants ?? 0} {uiText("Personen haben teilgenommen.")}
       </p>
     </div>
   );
@@ -948,16 +947,16 @@ function Remote({
     <div className="lv-root">
       <div className="lv-remote">
         <header>
-          <p className="lv-kicker">Steuerung · {st.participants} dabei</p>
+          <p className="lv-kicker">{uiText("Steuerung ·")} {st.participants} {uiText("dabei")}</p>
           <h1>{data.title}</h1>
         </header>
         <div className="lv-remote-pos">
           {st.status === "lobby"
-            ? "Startbildschirm (QR-Code)"
+            ? uiText("Startbildschirm (QR-Code)")
             : st.status === "ended"
-              ? "Beendet"
-              : `Frage ${st.index + 1} / ${st.total}: ${plain(data.question?.label ?? "")}`}
-          {r && ` · ${r.answered} Antworten`}
+              ? uiText("Beendet")
+              : uiText("Frage {0} / {1}: {2}", st.index + 1, st.total, plain(data.question?.label ?? ""))}
+          {r && (" " + uiText("· {0} Antworten", r.answered))}
         </div>
         <div className="lv-remote-main">
           <button
@@ -966,7 +965,7 @@ function Remote({
             onClick={() => void act("prev")}
             disabled={busy || st.status === "lobby"}
           >
-            <ChevronLeft aria-hidden="true" /> Zurück
+            <ChevronLeft aria-hidden="true" /> {uiText("Zurück")}
           </button>
           <button
             type="button"
@@ -974,7 +973,7 @@ function Remote({
             onClick={() => void act("next")}
             disabled={busy || st.status === "ended"}
           >
-            {st.status === "lobby" ? "Erste Frage" : "Weiter"}{" "}
+            {st.status === "lobby" ? uiText("Erste Frage") : uiText("Weiter")}{" "}
             <ChevronRight aria-hidden="true" />
           </button>
         </div>
@@ -985,7 +984,7 @@ function Remote({
             onClick={() => void act(st.status === "reveal" ? "hide" : "reveal")}
             disabled={busy}
           >
-            {st.status === "reveal" ? "Frage wieder öffnen" : "Jetzt auflösen"}
+            {st.status === "reveal" ? uiText("Frage wieder öffnen") : uiText("Jetzt auflösen")}
           </button>
         )}
         {!st.quiz && (st.status === "question" || st.status === "reveal") && (
@@ -997,7 +996,7 @@ function Remote({
                 onClick={() => void act(st.status === "reveal" ? "hide" : "reveal")}
                 disabled={busy}
               >
-                {st.status === "reveal" ? "Abstimmung wieder öffnen" : "Jetzt aufdecken"}
+                {st.status === "reveal" ? uiText("Abstimmung wieder öffnen") : uiText("Jetzt aufdecken")}
               </button>
             )}
             {st.status === "question" && <ResultsSwitch value={st.resultsView ?? "show"} busy={busy} wide onChange={(v) => void act("view", undefined, v)} />}
@@ -1005,7 +1004,7 @@ function Remote({
           </>
         )}
         <details className="lv-jump">
-          <summary>Zu Frage springen</summary>
+          <summary>{uiText("Zu Frage springen")}</summary>
           <ol>
             {data.questions.map((q, i) => (
               <li key={q.id}>
@@ -1023,7 +1022,7 @@ function Remote({
         {r?.display && r.display !== "cloud" && (
           <section className="lv-mod">
             <h2>
-              Pinnwand {r.display === "moderated" ? "– Freigabe" : ""}
+              {uiText("Pinnwand")} {r.display === "moderated" ? uiText("– Freigabe") : ""}
               {r.display === "moderated" &&
                 (r.wall ?? []).some((w) => w.approved === null) && (
                   <button
@@ -1034,7 +1033,7 @@ function Remote({
                       await reload();
                     }}
                   >
-                    Alle freigeben
+                    {uiText("Alle freigeben")}
                   </button>
                 )}
             </h2>
@@ -1052,7 +1051,7 @@ function Remote({
                       type="button"
                       onClick={() => void moderate([w.id], true)}
                     >
-                      {r.display === "moderated" ? "Zeigen" : "Wieder zeigen"}
+                      {r.display === "moderated" ? uiText("Zeigen") : uiText("Wieder zeigen")}
                     </button>
                   )}
                   {w.approved !== false && (
@@ -1060,7 +1059,7 @@ function Remote({
                       type="button"
                       onClick={() => void moderate([w.id], false)}
                     >
-                      Ausblenden
+                      {uiText("Ausblenden")}
                     </button>
                   )}
                 </li>
@@ -1071,40 +1070,40 @@ function Remote({
         <PastRounds formId={formId} current={sid} />
       <div className="lv-remote-foot">
           <a className="lv-link" href={`/app/forms/${formId}/live`}>
-            Beamer-Ansicht
+            {uiText("Beamer-Ansicht")}
           </a>
           <a
             className="lv-link"
-            href={`/api/v1/forms/${formId}/live/${sid}/export.csv`}
+            href={`/api/v1/forms/${formId}/live/${sid}/export.csv?lang=${document.documentElement.lang}`}
           >
-            <Download size={14} aria-hidden="true" /> Export (CSV)
+            <Download size={14} aria-hidden="true" /> {uiText("Export (CSV)")}
           </a>
           {st.status === "ended" ? (
             <button type="button" className="lv-link" onClick={onStart}>
-              Neue Runde starten
+              {uiText("Neue Runde starten")}
             </button>
           ) : (
             <button
               type="button"
               className="lv-link"
               onClick={() =>
-                confirm("Live-Abstimmung beenden?") && void act("end")
+                confirm(uiText("Live-Abstimmung beenden?")) && void act("end")
               }
             >
-              Beenden
+              {uiText("Beenden")}
             </button>
           )}
           <button
             type="button"
             className="lv-link lv-danger"
             onClick={async () => {
-              if (!confirm("Diese Runde mit allen Live-Antworten löschen?"))
+              if (!confirm(uiText("Diese Runde mit allen Live-Antworten löschen?")))
                 return;
               await api.liveDelete(formId, sid);
               await reload();
             }}
           >
-            <Trash2 size={14} aria-hidden="true" /> Runde löschen
+            <Trash2 size={14} aria-hidden="true" /> {uiText("Runde löschen")}
           </button>
         </div>
       </div>
@@ -1119,7 +1118,7 @@ function PrivatePreview({ data }: { data: LiveView }) {
   if (!rows.length) return null;
   return (
     <details className="lv-jump">
-      <summary>Zwischenstand – nur hier sichtbar</summary>
+      <summary>{uiText("Zwischenstand – nur hier sichtbar")}</summary>
       <ol>
         {[...rows]
           .sort((a, b) => b.count - a.count)
@@ -1135,19 +1134,19 @@ function PrivatePreview({ data }: { data: LiveView }) {
 
 function PastRounds({ formId, current }: { formId: string; current: string }) {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof api.liveSessions>> | null>(null);
-  const fmt = (d: string) => new Date(d).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  const fmt = (d: string) => new Date(d).toLocaleString(uiRegion(), { dateStyle: "short", timeStyle: "short" });
   return (
     <details className="lv-jump" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && !rows && void api.liveSessions(formId).then(setRows)}>
-      <summary>Alle Runden &amp; Exporte</summary>
+      <summary>{uiText("Alle Runden & Exporte")}</summary>
       <ol>
         {(rows ?? []).map((r) => (
           <li key={r.id}>
-            <a className="lv-link" href={`/api/v1/forms/${formId}/live/${r.id}/export.csv`}>
-              {fmt(r.createdAt)} · {r.participants} Personen · {r.answers} Antworten{r.id === current ? " (aktuell)" : ""}
+            <a className="lv-link" href={`/api/v1/forms/${formId}/live/${r.id}/export.csv?lang=${document.documentElement.lang}`}>
+              {fmt(r.createdAt)} · {r.participants} {uiText("Personen ·")} {r.answers} {uiText("Antworten")}{r.id === current ? (" " + uiText("(aktuell)")) : ""}
             </a>
           </li>
         ))}
-        {rows && !rows.length && <li className="lv-muted">Noch keine Runden.</li>}
+        {rows && !rows.length && <li className="lv-muted">{uiText("Noch keine Runden.")}</li>}
       </ol>
     </details>
   );

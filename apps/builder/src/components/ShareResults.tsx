@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { DateInput } from "./DateInput";
 import { useEffect, useState } from "react";
 import { useModal } from "../lib/useModal";
@@ -5,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Check, Copy, ExternalLink, Lock, Trash2, X } from "lucide-react";
 import { api, ApiError, type ResultShare } from "../lib/api";
 
-const dmy = (d: string) => new Date(d).toLocaleDateString("de-DE");
+const dmy = (d: string) => new Date(d).toLocaleDateString(uiRegion());
 
 /** Ergebnis-Links für Vorstand, Förderer oder Kolleg*innen: nur Zusammenfassungen, nie Einzelantworten. */
 export function ShareResults({ formId, title, onClose }: { formId: string; title: string; onClose: () => void }) {
@@ -36,15 +37,15 @@ export function ShareResults({ formId, title, onClose }: { formId: string; title
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="share-h" className="max-h-full w-full max-w-xl overflow-y-auto rounded-[var(--radius-card)] bg-paper shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 id="share-h" className="font-bold">
-            Ergebnisse teilen
+            {uiText("Ergebnisse teilen")}
           </h2>
-          <button className="icon-btn" aria-label="Schließen" autoFocus onClick={onClose}>
+          <button className="icon-btn" aria-label={uiText("Schließen")} autoFocus onClick={onClose}>
             <X size={16} />
           </button>
         </header>
         <div className="space-y-5 p-5">
           <p className="text-sm text-mute">
-            Ein Link zu den zusammengefassten Ergebnissen – Diagramme, Durchschnitte, NPS. Einzelantworten, Kontaktdaten und URL-Parameter sind nie enthalten; unter 5 Antworten wird nichts gezeigt.
+            {uiText("Ein Link zu den zusammengefassten Ergebnissen – Diagramme, Durchschnitte, NPS. Einzelantworten, Kontaktdaten und URL-Parameter sind nie enthalten; unter 5 Antworten wird nichts gezeigt.")}
           </p>
 
           <form
@@ -66,36 +67,36 @@ export function ShareResults({ formId, title, onClose }: { formId: string; title
                 await load();
                 void copy(s);
               } catch (err) {
-                setError(err instanceof ApiError ? err.message : "Anlegen fehlgeschlagen.");
+                setError(err instanceof ApiError ? err.message : uiText("Anlegen fehlgeschlagen."));
               }
             }}
           >
             <label className="block">
-              <span className="label">Überschrift</span>
+              <span className="label">{uiText("Überschrift")}</span>
               <input className="input" placeholder={title} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <DateInput label="Zeitraum von" value={from} max={to || undefined} emptyText="Beliebig" clearLabel="Startdatum entfernen" onChange={setFrom} />
-              <DateInput label="bis" value={to} min={from || undefined} emptyText="Beliebig" clearLabel="Enddatum entfernen" onChange={setTo} />
+              <DateInput label={uiText("Zeitraum von")} value={from} max={to || undefined} emptyText={uiText("Beliebig")} clearLabel={uiText("Startdatum entfernen")} onChange={setFrom} />
+              <DateInput label={uiText("bis")} value={to} min={from || undefined} emptyText={uiText("Beliebig")} clearLabel={uiText("Enddatum entfernen")} onChange={setTo} />
             </div>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 accent-[var(--color-fobu)]" checked={includeText} onChange={(e) => setIncludeText(e.target.checked)} />
               <span>
-                Freitextfragen als häufige Begriffe zeigen <span className="text-mute">(nie einzelne Antworten)</span>
+                {uiText("Freitextfragen als häufige Begriffe zeigen")} <span className="text-mute">{uiText("(nie einzelne Antworten)")}</span>
               </span>
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="label">Passwort (optional)</span>
+                <span className="label">{uiText("Passwort (optional)")}</span>
                 <input className="input" type="text" autoComplete="off" minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} />
               </label>
               <label className="block">
-                <span className="label">Gültig</span>
+                <span className="label">{uiText("Gültig")}</span>
                 <select className="input" value={expires} onChange={(e) => setExpires(e.target.value)}>
-                  <option value="">unbegrenzt</option>
-                  <option value="30">30 Tage</option>
-                  <option value="90">90 Tage</option>
-                  <option value="365">1 Jahr</option>
+                  <option value="">{uiText("unbegrenzt")}</option>
+                  <option value="30">{uiText("30 Tage")}</option>
+                  <option value="90">{uiText("90 Tage")}</option>
+                  <option value="365">{uiText("1 Jahr")}</option>
                 </select>
               </label>
             </div>
@@ -104,41 +105,41 @@ export function ShareResults({ formId, title, onClose }: { formId: string; title
                 {error}
               </p>
             )}
-            <button className="btn-primary">Link erstellen & kopieren</button>
+            <button className="btn-primary">{uiText("Link erstellen & kopieren")}</button>
           </form>
 
           <section aria-labelledby="share-list-h">
             <h3 id="share-list-h" className="mb-2 text-sm font-bold">
-              Bestehende Links
+              {uiText("Bestehende Links")}
             </h3>
             {!list?.length ? (
-              <p className="text-sm text-mute">Noch keine.</p>
+              <p className="text-sm text-mute">{uiText("Noch keine.")}</p>
             ) : (
               <ul className="divide-y divide-line rounded-lg border border-line">
                 {list.map((s) => (
                   <li key={s.id} className="flex items-center gap-2 px-3 py-2.5 text-sm">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 truncate font-semibold">
-                        {s.passwordProtected && <Lock size={13} className="shrink-0 text-fobu" aria-label="mit Passwort" />}
+                        {s.passwordProtected && <Lock size={13} className="shrink-0 text-fobu" aria-label={uiText("mit Passwort")} />}
                         {s.title || title}
                       </div>
                       <div className="truncate text-xs text-mute">
-                        {s.options.from || s.options.to ? `${s.options.from ? dmy(s.options.from) : "Beginn"} – ${s.options.to ? dmy(s.options.to) : "heute"}` : "gesamter Zeitraum"}
-                        {s.options.includeText ? " · mit Begriffen" : ""} · {s.views} Aufrufe
-                        {s.expiresAt ? ` · bis ${dmy(s.expiresAt)}` : ""}
+                        {s.options.from || s.options.to ? `${s.options.from ? dmy(s.options.from) : uiText("Beginn")} – ${s.options.to ? dmy(s.options.to) : uiText("heute")}` : uiText("gesamter Zeitraum")}
+                        {s.options.includeText ? (" " + uiText("· mit Begriffen")) : ""} · {s.views} {uiText("Aufrufe")}
+                        {s.expiresAt ? uiText(" · bis {0}", dmy(s.expiresAt)) : ""}
                       </div>
                     </div>
-                    <button className="icon-btn" aria-label="Link kopieren" onClick={() => void copy(s)}>
+                    <button className="icon-btn" aria-label={uiText("Link kopieren")} onClick={() => void copy(s)}>
                       {copied === s.id ? <Check size={15} /> : <Copy size={15} />}
                     </button>
-                    <a className="icon-btn" href={s.url} target="_blank" rel="noreferrer" aria-label="Öffnen">
+                    <a className="icon-btn" href={s.url} target="_blank" rel="noreferrer" aria-label={uiText("Öffnen")}>
                       <ExternalLink size={15} />
                     </a>
                     <button
                       className="icon-btn hover:text-danger"
-                      aria-label="Link zurückziehen"
+                      aria-label={uiText("Link zurückziehen")}
                       onClick={async () => {
-                        if (!confirm("Link zurückziehen? Wer ihn hat, sieht danach nichts mehr.")) return;
+                        if (!confirm(uiText("Link zurückziehen? Wer ihn hat, sieht danach nichts mehr."))) return;
                         await api.deleteShare(formId, s.id);
                         void load();
                       }}
@@ -151,7 +152,7 @@ export function ShareResults({ formId, title, onClose }: { formId: string; title
             )}
             {copied && (
               <p role="status" className="mt-2 text-xs text-fobu-deep">
-                Link kopiert.
+                {uiText("Link kopiert.")}
               </p>
             )}
           </section>

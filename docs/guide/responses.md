@@ -4,7 +4,7 @@
 
 ## Work through an application
 
-Open **Antworten**, find a test submission and inspect its details. Compare the original answers with the attached file before changing a status. Use a tag such as “Needs review” for filtering and an internal note to record the missing document. If correcting an answer, review the history afterwards. Distinguish your team's labels from booking and payment status.
+Open **Responses**, find a test submission and inspect its details. Compare the original answers with the attached file before changing a status. Use a tag such as “Needs review” for filtering and an internal note to record the missing document. If correcting an answer, review the history afterwards. Distinguish your team's labels from booking and payment status.
 
 For an approval workflow, define the reviewer and the decision required in the form's automations. Submit a fictitious application. Have the reviewer open their approval queue and process it. Repeat with the opposite decision. Compare outgoing messages, documents and the status in the response list. Check the workbench for outstanding tasks when a reviewer is away.
 

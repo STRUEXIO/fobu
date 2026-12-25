@@ -6,7 +6,7 @@
 
 Use the [mail override](settings.md) with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and an authorized sender in `MAIL_FROM`. `SMTP_SECURE` defaults to implicit TLS on port 465. For submission on 587 check the provider's STARTTLS settings. Without a host, FoBu logs messages locally. Protect these logs like the mailbox itself.
 
-Send a test under **Administration → System**. In the editor select **Automationen**, choose a confirmation recipient from the form and insert the participant's name as a placeholder. Set an internal notification to a separate test mailbox. Submit twice with different names and compare recipients. Check failed jobs before retrying to avoid duplicate messages.
+Send a test under **Administration → System**. In the editor select **Automations**, choose a confirmation recipient from the form and insert the participant's name as a placeholder. Set an internal notification to a separate test mailbox. Submit twice with different names and compare recipients. Check failed jobs before retrying to avoid duplicate messages.
 
 ## Sheets and Excel
 

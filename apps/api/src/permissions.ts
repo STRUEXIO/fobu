@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { and, eq, inArray, or } from "drizzle-orm";
 import type { SessionUser } from "./auth";
 import { type Db, schema } from "./db/client";
@@ -96,8 +97,8 @@ export function visibleFolderIds(ctx: AccessContext, allFolderIds: string[], vis
 }
 
 export function requireLevel(have: Level | null, need: Level, what = "dieses Formular", hideMissing = true) {
-  if (!have && hideMissing) throw new HttpError(404, "Nicht gefunden");
-  if (rank(have) < rank(need)) throw new HttpError(403, `Dafür fehlt dir das Recht „${LEVEL_LABELS[need]}“ für ${what}.`);
+  if (!have && hideMissing) throw new HttpError(404, uiText("Nicht gefunden"));
+  if (rank(have) < rank(need)) throw new HttpError(403, uiText("Dafür fehlt dir das Recht „{0}“ für {1}.", LEVEL_LABELS[need], what));
 }
 
 /*

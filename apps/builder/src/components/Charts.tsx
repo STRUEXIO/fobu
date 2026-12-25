@@ -1,7 +1,8 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import type { CountRow } from "@fobu/engine";
 
 const pct = (share: number) => `${Math.round(share * 100)} %`;
-export const de = (n: number, digits = 1) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
+export const de = (n: number, digits = 1) => n.toLocaleString(uiRegion(), { maximumFractionDigits: digits });
 
 /** Horizontale Balken – jede Zeile trägt Text, Anzahl und Anteil (kein Diagramm ohne Zahlen). */
 export function BarList({ rows, highlight }: { rows: CountRow[]; highlight?: string }) {
@@ -48,7 +49,7 @@ export function Columns({ rows, color }: { rows: CountRow[]; color?: (id: string
         ))}
       </div>
       <table className="sr-only">
-        <caption>Verteilung</caption>
+        <caption>{uiText("Verteilung")}</caption>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
@@ -66,7 +67,7 @@ export function Columns({ rows, color }: { rows: CountRow[]; color?: (id: string
 
 /** Antworten pro Tag (bei langen Zeiträumen pro Woche). */
 export function Timeline({ perDay: raw }: { perDay: Array<{ day: string; count: number }> }) {
-  if (raw.length === 0) return <p className="text-sm text-mute">Noch keine Antworten im gewählten Zeitraum.</p>;
+  if (raw.length === 0) return <p className="text-sm text-mute">{uiText("Noch keine Antworten im gewählten Zeitraum.")}</p>;
   // Mindestens 14 Tage zeigen – ein einzelner Balken über die volle Breite sagt nichts.
   const perDay = [...raw];
   while (perDay.length < 14) {
@@ -83,12 +84,12 @@ export function Timeline({ perDay: raw }: { perDay: Array<{ day: string; count: 
       }, [])
     : perDay;
   const max = Math.max(1, ...points.map((p) => p.count));
-  const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+  const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(uiRegion(), { day: "2-digit", month: "2-digit" });
   const total = points.reduce((s, p) => s + p.count, 0);
   const peak = points.reduce((a, b) => (b.count > a.count ? b : a));
   return (
     <figure>
-      <div className="flex h-28 items-end gap-px" role="img" aria-label={`${total} Antworten von ${fmt(points[0]!.day)} bis ${fmt(points[points.length - 1]!.day)}, am meisten am ${fmt(peak.day)} (${peak.count})`}>
+      <div className="flex h-28 items-end gap-px" role="img" aria-label={uiText("{0} Antworten von {1} bis {2}, am meisten am {3} ({4})", total, fmt(points[0]!.day), fmt(points[points.length - 1]!.day), fmt(peak.day), peak.count)}>
         {points.map((p) => (
           <div key={p.day} className="group relative flex h-full flex-1 items-end">
             <div className="w-full rounded-t-sm bg-fobu/80 group-hover:bg-fobu" style={{ height: `${Math.max(p.count ? 4 : 0, (p.count / max) * 100)}%` }} />
@@ -100,7 +101,7 @@ export function Timeline({ perDay: raw }: { perDay: Array<{ day: string; count: 
       </div>
       <figcaption className="mt-1 flex justify-between text-xs text-mute">
         <span>{fmt(points[0]!.day)}</span>
-        <span>{weekly ? "pro Woche" : "pro Tag"}</span>
+        <span>{weekly ? uiText("pro Woche") : uiText("pro Tag")}</span>
         <span>{fmt(points[points.length - 1]!.day)}</span>
       </figcaption>
     </figure>
@@ -118,7 +119,7 @@ export function Heatmap({ columns, rows }: { columns: Array<{ id: string; label:
         <thead>
           <tr>
             <th scope="col" className="sr-only">
-              Aussage
+              {uiText("Aussage")}
             </th>
             {columns.map((c) => (
               <th key={c.id} scope="col" className="px-1 pb-1 text-center text-xs font-semibold text-mute">
@@ -126,7 +127,7 @@ export function Heatmap({ columns, rows }: { columns: Array<{ id: string; label:
               </th>
             ))}
             {showMean && (
-              <th scope="col" className="px-1 pb-1 text-center text-xs font-semibold text-mute" title="Mittlere Spaltenposition (1 = erste Spalte)">
+              <th scope="col" className="px-1 pb-1 text-center text-xs font-semibold text-mute" title={uiText("Mittlere Spaltenposition (1 = erste Spalte)")}>
                 Ø
               </th>
             )}
@@ -146,7 +147,7 @@ export function Heatmap({ columns, rows }: { columns: Array<{ id: string; label:
                     key={i}
                     className="h-10 min-w-14 rounded text-center tabular-nums"
                     style={{ background: `color-mix(in srgb, var(--color-fobu) ${Math.round(strength * 88)}%, var(--color-desk))`, color: strength > 0.55 ? "white" : undefined }}
-                    title={`${n} von ${r.answered}`}
+                    title={uiText("{0} von {1}", n, r.answered)}
                   >
                     {r.answered ? `${Math.round(share * 100)} %` : "–"}
                   </td>

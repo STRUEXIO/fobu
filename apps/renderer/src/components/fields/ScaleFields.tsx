@@ -130,7 +130,7 @@ export function Slider({ field, value, onChange, a11y }: FieldProps<FieldOf<"sli
   const touched = typeof value === "number";
   const v = touched ? (value as number) : field.min;
   const pct = ((v - field.min) / (field.max - field.min)) * 100;
-  const text = `${v.toLocaleString("de-DE")}${field.unit ? ` ${field.unit}` : ""}`;
+  const text = `${v.toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "de-DE")}${field.unit ? ` ${field.unit}` : ""}`;
   return (
     <div class={`fb-slider${touched ? "" : " is-untouched"}`}>
       <output class="fb-slider-out" for={a11y.id} aria-hidden="true">
@@ -152,11 +152,11 @@ export function Slider({ field, value, onChange, a11y }: FieldProps<FieldOf<"sli
       />
       <div class="fb-scale-labels" aria-hidden="true">
         <span>
-          {field.min.toLocaleString("de-DE")} {field.unit}
+          {field.min.toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "de-DE")} {field.unit}
         </span>
         <span />
         <span>
-          {field.max.toLocaleString("de-DE")} {field.unit}
+          {field.max.toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "de-DE")} {field.unit}
         </span>
       </div>
     </div>

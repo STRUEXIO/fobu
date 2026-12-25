@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { eq } from "drizzle-orm";
 import { EXAMPLES } from "@fobu/examples";
 import { hashPassword } from "./auth";
@@ -12,7 +13,7 @@ export async function seed(db: Db, cfg: Config, log: (m: string) => void = conso
   let [user] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
   if ((!user || cfg.ADMIN_RESET_PASSWORD) && cfg.NODE_ENV === "production" &&
       (cfg.ADMIN_PASSWORD.trim().length < 12 || /^(admin12345|change-?me|dev-secret)/i.test(cfg.ADMIN_PASSWORD.trim()))) {
-    throw new Error("ADMIN_PASSWORD muss bei Ersteinrichtung oder Passwort-Reset in Produktion ein eigener Wert mit mindestens 12 Zeichen sein.");
+    throw new Error(uiText("ADMIN_PASSWORD muss bei Ersteinrichtung oder Passwort-Reset in Produktion ein eigener Wert mit mindestens 12 Zeichen sein."));
   }
   if (!user) {
     const row = { id: newId(), email, name: "Admin", passwordHash: await hashPassword(cfg.ADMIN_PASSWORD) };

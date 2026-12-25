@@ -1,3 +1,4 @@
+import { uiText } from "./editorLanguage";
 import { useSyncExternalStore } from "react";
 import type { Instance } from "./api";
 import { type BrandPalette, brandPalette } from "./brandPalette";
@@ -22,7 +23,7 @@ export function setBranding(i: Instance | null) {
     const vars = (p: BrandPalette) => `--color-fobu:${p.fobu};--color-fobu-deep:${p.deep};--color-fobu-tint:${p.tint};`;
     el.textContent = `html{${vars(light)}}html[data-scheme="dark"]{${vars(dark)}}`;
   } else el?.remove();
-  if (i?.name) document.title = `${i.name} – Formulare`;
+  if (i?.name) document.title = uiText("{0} – Formulare", i.name);
   listeners.forEach((l) => l());
 }
 

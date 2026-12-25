@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Context } from "hono";
 import type { AccessContext, Level } from "../permissions";
 import type { SessionUser } from "../auth";
@@ -43,6 +44,6 @@ export const json = async (c: { req: { json: () => Promise<unknown> } }) => {
   try {
     return await c.req.json();
   } catch {
-    throw new HttpError(400, "Ungültiges JSON");
+    throw new HttpError(400, uiText("Ungültiges JSON"));
   }
 };

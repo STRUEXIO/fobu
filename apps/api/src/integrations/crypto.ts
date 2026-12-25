@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 /*
@@ -15,7 +16,7 @@ export function seal(secret: string, plain: string): string {
 
 export function open(secret: string, sealed: string): string {
   const [v, iv, tag, data] = sealed.split(".");
-  if (v !== "v1" || !iv || !tag || !data) throw new Error("Unbekanntes Format");
+  if (v !== "v1" || !iv || !tag || !data) throw new Error(uiText("Unbekanntes Format"));
   const d = createDecipheriv("aes-256-gcm", key(secret), Buffer.from(iv, "base64url"));
   d.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");

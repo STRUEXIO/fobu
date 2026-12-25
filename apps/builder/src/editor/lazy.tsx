@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { type ComponentProps, type ComponentType, lazy, type ReactNode, Suspense } from "react";
 import { useEditor } from "../lib/store";
 import { readablePlaceholders } from "./placeholders";
@@ -23,7 +24,7 @@ export function lazyNamed<M extends Record<string, any>, K extends keyof M>(load
 }
 
 export function PanelLoading() {
-  return <div className="h-16 animate-pulse rounded-md bg-black/5" aria-busy="true" aria-label="Wird geladen …" />;
+  return <div className="h-16 animate-pulse rounded-md bg-black/5" aria-busy="true" aria-label={uiText("Wird geladen …")} />;
 }
 
 const loadRte = () => import("./RichTextEditor");

@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useBranding } from "../lib/branding";
 
 export function Brand() {
@@ -19,9 +20,9 @@ export function Brand() {
 
 export function StatusPill({ status }: { status: "draft" | "live" | "closed" }) {
   const map = {
-    draft: ["Entwurf", "bg-black/5 text-ink-soft"],
-    live: ["Online", "bg-fobu-tint text-fobu-deep"],
-    closed: ["Geschlossen", "bg-warn-tint text-warn"],
+    draft: [uiText("Entwurf"), "bg-black/5 text-ink-soft"],
+    live: [uiText("Online"), "bg-fobu-tint text-fobu-deep"],
+    closed: [uiText("Geschlossen"), "bg-warn-tint text-warn"],
   } as const;
   const [label, cls] = map[status];
   return <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${cls}`}>{label}</span>;

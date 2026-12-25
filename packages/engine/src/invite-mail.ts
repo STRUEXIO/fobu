@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Field, FormDefinition } from "@fobu/schema";
 import { isEmptyValue } from "./expression";
 import { computeFlow } from "./flow";
@@ -82,9 +83,9 @@ function shapeOf(field: Field, lang: string, opts: MailQuestionOptions): Shape |
           return { label: opts.full?.has(c.id) ? `${label} (${de ? "Warteliste" : "waiting list"})` : label, value: c.id, raw: c.label };
         });
       const max = slots ? MAIL_MAX_DATES : MAIL_MAX_CHOICES;
-      if (!list.length) return slots ? "Alle Zeitfenster sind vorbei oder ausgebucht." : "Alle Antworten sind ausgebucht.";
-      if (list.length > max) return `Mehr als ${max} ${slots ? "Zeitfenster" : "Antworten"} passen nicht übersichtlich in eine Mail.`;
-      if (list.some((c) => !c.label || c.raw.includes("{{"))) return "Eine Antwort hat keine feste Beschriftung.";
+      if (!list.length) return slots ? uiText("Alle Zeitfenster sind vorbei oder ausgebucht.") : uiText("Alle Antworten sind ausgebucht.");
+      if (list.length > max) return uiText("Mehr als {0} {1} passen nicht übersichtlich in eine Mail.", max, slots ? uiText("Zeitfenster") : uiText("Antworten"));
+      if (list.some((c) => !c.label || c.raw.includes("{{"))) return uiText("Eine Antwort hat keine feste Beschriftung.");
       return { kind: "choices", options: list.map(({ label, value }) => ({ label, value })) };
     }
     case "rating":
@@ -95,11 +96,11 @@ function shapeOf(field: Field, lang: string, opts: MailQuestionOptions): Shape |
       return { kind: "numbers", options: range(field.min, field.max).map((n) => ({ label: String(n), value: String(n) })) };
     case "slider": {
       const steps = (field.max - field.min) / field.step;
-      if (!Number.isInteger(steps) || steps + 1 > 11) return "Der Schieberegler hat zu viele Stufen für Knöpfe in der Mail (höchstens 11).";
-      return { kind: "numbers", options: range(0, steps).map((i) => +(field.min + i * field.step).toFixed(6)).map((n) => ({ label: `${String(n).replace(".", ",")}${field.unit ? ` ${field.unit}` : ""}`, value: String(n) })) };
+      if (!Number.isInteger(steps) || steps + 1 > 11) return uiText("Der Schieberegler hat zu viele Stufen für Knöpfe in der Mail (höchstens 11).");
+      return { kind: "numbers", options: range(0, steps).map((i) => +(field.min + i * field.step).toFixed(6)).map((n) => ({ label: `${de ? String(n).replace(".", ",") : String(n)}${field.unit ? ` ${field.unit}` : ""}`, value: String(n) })) };
     }
     case "poll": {
-      if (field.options.length > MAIL_MAX_DATES) return `Mehr als ${MAIL_MAX_DATES} Termine passen nicht übersichtlich in eine Mail.`;
+      if (field.options.length > MAIL_MAX_DATES) return uiText("Mehr als {0} Termine passen nicht übersichtlich in eine Mail.", MAIL_MAX_DATES);
       const votes = [
         { label: de ? "Passt" : "Yes", value: "yes" },
         ...(field.allowMaybe ? [{ label: de ? "Wenn nötig" : "If needed", value: "maybe" }] : []),
@@ -108,12 +109,12 @@ function shapeOf(field: Field, lang: string, opts: MailQuestionOptions): Shape |
       return { kind: "rows", options: [], rows: field.options.map((o) => ({ label: formatPollOption(o, lang), options: votes.map((v) => ({ label: v.label, value: `${o.id}:${v.value}` })) })) };
     }
     case "matrix": {
-      if (field.rows.length > MAIL_MAX_CHOICES || field.columns.length > 5) return "Die Tabelle ist zu groß für die Mail (höchstens 8 Zeilen und 5 Spalten).";
-      if ([...field.rows, ...field.columns].some((c) => !c.label.trim() || c.label.includes("{{"))) return "Eine Zeile oder Spalte hat keine feste Beschriftung.";
+      if (field.rows.length > MAIL_MAX_CHOICES || field.columns.length > 5) return uiText("Die Tabelle ist zu groß für die Mail (höchstens 8 Zeilen und 5 Spalten).");
+      if ([...field.rows, ...field.columns].some((c) => !c.label.trim() || c.label.includes("{{"))) return uiText("Eine Zeile oder Spalte hat keine feste Beschriftung.");
       return { kind: "rows", options: [], rows: field.rows.map((r) => ({ label: plain(r.label), options: field.columns.map((c) => ({ label: plain(c.label), value: `${r.id}:${c.id}` })) })) };
     }
     default:
-      return "Dieser Fragetyp lässt sich nur im Formular beantworten.";
+      return uiText("Dieser Fragetyp lässt sich nur im Formular beantworten.");
   }
 }
 
@@ -127,9 +128,9 @@ export function mailQuestion(def: FormDefinition, prefilled: Record<string, unkn
   const flow = computeFlow(def, { answers: prefilled });
   const open = flow.pages.flatMap((p) => p.visibleFieldIds).filter((id) => isEmptyValue(flow.answers[id]));
   const field = open[0] ? idx.fieldById.get(open[0]) : undefined;
-  if (!field) return { reason: "Das Formular hat keine Frage." };
-  if (field.label.includes("{{")) return { reason: "Die erste Frage enthält Platzhalter und lässt sich nur im Formular zeigen." };
-  if (MAIL_RESERVED_PARAMS.has(field.key)) return { reason: `Der technische Name „${field.key}“ der ersten Frage ist reserviert – bitte umbenennen.` };
+  if (!field) return { reason: uiText("Das Formular hat keine Frage.") };
+  if (field.label.includes("{{")) return { reason: uiText("Die erste Frage enthält Platzhalter und lässt sich nur im Formular zeigen.") };
+  if (MAIL_RESERVED_PARAMS.has(field.key)) return { reason: uiText("Der technische Name „{0}“ der ersten Frage ist reserviert – bitte umbenennen.", field.key) };
   const shape = shapeOf(field, def.settings.language, opts);
   if (typeof shape === "string") return { reason: shape };
   const rest = open.slice(1).map((id) => idx.fieldById.get(id)!);

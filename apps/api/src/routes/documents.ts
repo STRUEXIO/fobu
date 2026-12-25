@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Context, Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
@@ -22,7 +23,7 @@ export function registerDocumentRoutes(admin: Hono<Env>, ctx: RouteCtx) {
 
   const templateOf = (form: typeof schema.forms.$inferSelect, id: string) => {
     const t = Automations.parse(form.automations ?? {}).documents.find((d) => d.id === id);
-    if (!t) throw new HttpError(404, "Dokumentvorlage nicht gefunden – erst speichern.");
+    if (!t) throw new HttpError(404, uiText("Dokumentvorlage nicht gefunden – erst speichern."));
     return t;
   };
 
@@ -32,7 +33,7 @@ export function registerDocumentRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .from(schema.submissions)
       .innerJoin(schema.formVersions, eq(schema.formVersions.id, schema.submissions.versionId))
       .where(and(eq(schema.submissions.id, sid), eq(schema.submissions.formId, formId)));
-    if (!row) throw new HttpError(404, "Antwort nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Antwort nicht gefunden"));
     return { row: row.sub, def: normalizeStored(row.definition), ...submissionView(row.sub) };
   };
 
@@ -57,7 +58,7 @@ export function registerDocumentRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const form = await formFor(c, "responses");
     const t = templateOf(form, c.req.param("tid"));
     const { def, sub, lang } = await loadSubmission(form.id, c.req.param("sid"));
-    if (!documentApplies(t, sub)) throw new HttpError(409, `„${t.name}“ gilt laut Bedingung nicht für diese Antwort.`);
+    if (!documentApplies(t, sub)) throw new HttpError(409, uiText("„{0}“ gilt laut Bedingung nicht für diese Antwort.", t.name));
     const doc = await buildDocument(deps, { formId: form.id, def, sub, template: t, ...(lang ? { lang } : {}) });
     await audit(c, "submission.document", { type: "form", id: form.id, label: form.title }, { submission: sub.id, template: t.id, number: doc.number });
     return pdf(c, doc.bytes, doc.fileName);
@@ -69,8 +70,8 @@ export function registerDocumentRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const t = templateOf(form, c.req.param("tid"));
     const body = (await json(c)) as { ids?: unknown };
     const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((x): x is string => typeof x === "string"))] : [];
-    if (!ids.length) throw new HttpError(422, "Bitte Antworten auswählen.");
-    if (ids.length > MAX_BATCH_DOCUMENTS) throw new HttpError(422, `Höchstens ${MAX_BATCH_DOCUMENTS} Antworten auf einmal.`);
+    if (!ids.length) throw new HttpError(422, uiText("Bitte Antworten auswählen."));
+    if (ids.length > MAX_BATCH_DOCUMENTS) throw new HttpError(422, uiText("Höchstens {0} Antworten auf einmal.", MAX_BATCH_DOCUMENTS));
     const rows = await db
       .select({ sub: schema.submissions, definition: schema.formVersions.definition })
       .from(schema.submissions)
@@ -87,11 +88,11 @@ export function registerDocumentRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
       count++;
     }
-    if (!count) throw new HttpError(409, `Keine der gewählten Antworten passt zu „${t.name}“ (storniert, Test oder Bedingung trifft nicht zu).`);
+    if (!count) throw new HttpError(409, uiText("Keine der gewählten Antworten passt zu „{0}“ (storniert, Test oder Bedingung trifft nicht zu).", t.name));
     out.setTitle(t.name);
     out.setCreator("Fobu");
     await audit(c, "submission.documents", { type: "form", id: form.id, label: form.title }, { template: t.id, count });
-    return pdf(c, await out.save(), pdfFileName(`${t.name} Sammlung`, new Date()));
+    return pdf(c, await out.save(), pdfFileName(uiText("{0} Sammlung", t.name), new Date()));
   });
 
   /** Vorschau einer (auch ungespeicherten) Vorlage mit der neuesten echten Antwort bzw. leeren Beispieldaten. */
@@ -99,7 +100,7 @@ export function registerDocumentRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const form = await formFor(c, "manage");
     const body = (await json(c)) as { template?: unknown };
     const parsed = DocumentTemplate.safeParse(body.template);
-    if (!parsed.success) throw new HttpError(422, "Vorlage unvollständig", { issues: parsed.error.issues.slice(0, 10).map((i) => ({ path: i.path.join("."), message: i.message })) });
+    if (!parsed.success) throw new HttpError(422, uiText("Vorlage unvollständig"), { issues: parsed.error.issues.slice(0, 10).map((i) => ({ path: i.path.join("."), message: i.message })) });
     const [latest] = await db
       .select({ sub: schema.submissions, definition: schema.formVersions.definition })
       .from(schema.submissions)

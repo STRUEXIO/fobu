@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { Monitor, RotateCcw, Smartphone, Tablet } from "lucide-react";
 import type { FormDefinition } from "@fobu/schema";
@@ -44,31 +45,31 @@ export function Preview({ def, testFormId }: { def: FormDefinition; /** Mit Form
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center justify-center gap-1 border-b border-line bg-paper">
-        <button className={`icon-btn ${device === "desktop" ? "bg-black/5 text-ink" : ""}`} aria-pressed={device === "desktop"} aria-label="Desktop-Ansicht" onClick={() => setDevice("desktop")}>
+        <button className={`icon-btn ${device === "desktop" ? "bg-black/5 text-ink" : ""}`} aria-pressed={device === "desktop"} aria-label={uiText("Desktop-Ansicht")} onClick={() => setDevice("desktop")}>
           <Monitor size={16} />
         </button>
-        <button className={`icon-btn ${device === "tablet" ? "bg-black/5 text-ink" : ""}`} aria-pressed={device === "tablet"} aria-label="Tablet-Ansicht" onClick={() => setDevice("tablet")}>
+        <button className={`icon-btn ${device === "tablet" ? "bg-black/5 text-ink" : ""}`} aria-pressed={device === "tablet"} aria-label={uiText("Tablet-Ansicht")} onClick={() => setDevice("tablet")}>
           <Tablet size={16} />
         </button>
-        <button className={`icon-btn ${device === "mobile" ? "bg-black/5 text-ink" : ""}`} aria-pressed={device === "mobile"} aria-label="Handy-Ansicht" onClick={() => setDevice("mobile")}>
+        <button className={`icon-btn ${device === "mobile" ? "bg-black/5 text-ink" : ""}`} aria-pressed={device === "mobile"} aria-label={uiText("Handy-Ansicht")} onClick={() => setDevice("mobile")}>
           <Smartphone size={16} />
         </button>
         <span className="mx-2 h-5 w-px bg-line" aria-hidden="true" />
         <button className="btn-ghost h-8" onClick={() => post(true)}>
-          <RotateCcw size={14} /> Neu starten
+          <RotateCcw size={14} /> {uiText("Neu starten")}
         </button>
         {testFormId && (
-          <label className="ml-2 flex items-center gap-2 text-sm" title="Antworten werden als Test gespeichert; Bestätigungsmails und Webhooks laufen gekennzeichnet mit">
+          <label className="ml-2 flex items-center gap-2 text-sm" title={uiText("Antworten werden als Test gespeichert; Bestätigungsmails und Webhooks laufen gekennzeichnet mit")}>
             <input type="checkbox" checked={testing} onChange={(e) => setTesting(e.target.checked)} />
-            <span className="max-sm:sr-only">Testantworten speichern</span>
-            <span className="sm:hidden" aria-hidden="true">Test</span>
+            <span className="max-sm:sr-only">{uiText("Testantworten speichern")}</span>
+            <span className="sm:hidden" aria-hidden="true">{uiText("Test")}</span>
           </label>
         )}
       </div>
       <div className="flex flex-1 justify-center overflow-auto bg-desk p-4">
         <iframe
           ref={frame}
-          title="Vorschau des Formulars"
+          title={uiText("Vorschau des Formulars")}
           src="/preview"
           // Lädt das iframe neu (z. B. nach einem Update), muss der Handschlag neu beginnen.
           onLoad={() => setReady(false)}

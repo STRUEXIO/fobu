@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { type Field, type FormDefinition, isField } from "@fobu/schema";
@@ -31,15 +32,15 @@ export function LookupSettings({ field }: { field: LookupField }) {
   const earlier = all.slice(0, pos).filter((f) => ["lookup", "dropdown", "single_choice", "short_text"].includes(f.type));
   const fillable = all.filter((f) => f.id !== field.id && FILLABLE.has(f.type));
 
-  if (!sources) return <p className="text-xs text-mute">Datenquellen werden geladen …</p>;
+  if (!sources) return <p className="text-xs text-mute">{uiText("Datenquellen werden geladen …")}</p>;
   if (!sources.length)
     return (
       <p className="text-sm text-ink-soft">
-        Noch keine Datenquelle. Unter{" "}
+        {uiText("Noch keine Datenquelle. Unter")}{" "}
         <Link to="/bibliothek" className="text-fobu underline">
-          Bibliothek → Datenquellen
+          {uiText("Bibliothek → Datenquellen")}
         </Link>{" "}
-        eine Tabelle (CSV, aus Excel gespeichert) hochladen.
+        {uiText("eine Tabelle (CSV, aus Excel gespeichert) hochladen.")}
       </p>
     );
   const sel = (label: string, value: string, options: string[], onChange: (v: string) => void, empty = "–") => (
@@ -59,26 +60,26 @@ export function LookupSettings({ field }: { field: LookupField }) {
   return (
     <div className="space-y-3">
       <label className="block">
-        <span className="label">Datenquelle</span>
+        <span className="label">{uiText("Datenquelle")}</span>
         <select className="input" value={field.source.sourceId} onChange={(e) => patch((f) => void (f.source = { sourceId: e.target.value, valueColumn: "" }))}>
-          <option value="">Bitte wählen …</option>
+          <option value="">{uiText("Bitte wählen …")}</option>
           {sources.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} ({s.rowCount} Zeilen)
+              {s.name} ({s.rowCount} {uiText("Zeilen)")}
             </option>
           ))}
         </select>
       </label>
       {src && (
         <>
-          {sel("Wert (wird gespeichert)", field.source.valueColumn, cols, (v) => setSource("valueColumn", v), "Spalte wählen …")}
-          {sel("Angezeigter Text", field.source.labelColumn ?? "", cols, (v) => setSource("labelColumn", v), "wie Wert")}
+          {sel(uiText("Wert (wird gespeichert)"), field.source.valueColumn, cols, (v) => setSource("valueColumn", v), uiText("Spalte wählen …"))}
+          {sel(uiText("Angezeigter Text"), field.source.labelColumn ?? "", cols, (v) => setSource("labelColumn", v), uiText("wie Wert"))}
           <fieldset className="space-y-2 rounded-md border border-line p-2.5">
-            <legend className="px-1 text-xs font-semibold text-mute">Abhängige Auswahl (optional)</legend>
-            <p className="text-xs text-mute">Zeigt nur Zeilen, deren Spalte zur Antwort einer früheren Frage passt – z. B. Orte zum gewählten Bundesland.</p>
-            {sel("Spalte", field.source.filterColumn ?? "", cols, (v) => setSource("filterColumn", v))}
+            <legend className="px-1 text-xs font-semibold text-mute">{uiText("Abhängige Auswahl (optional)")}</legend>
+            <p className="text-xs text-mute">{uiText("Zeigt nur Zeilen, deren Spalte zur Antwort einer früheren Frage passt – z. B. Orte zum gewählten Bundesland.")}</p>
+            {sel(uiText("Spalte"), field.source.filterColumn ?? "", cols, (v) => setSource("filterColumn", v))}
             <label className="block">
-              <span className="label">muss passen zu Frage</span>
+              <span className="label">{uiText("muss passen zu Frage")}</span>
               <select className="input" value={field.source.filterFieldId ?? ""} onChange={(e) => setSource("filterFieldId", e.target.value)}>
                 <option value="">–</option>
                 {earlier.map((f) => (
@@ -90,13 +91,13 @@ export function LookupSettings({ field }: { field: LookupField }) {
             </label>
           </fieldset>
           <fieldset className="space-y-2 rounded-md border border-line p-2.5">
-            <legend className="px-1 text-xs font-semibold text-mute">Andere Felder vorbelegen (optional)</legend>
-            <p className="text-xs text-mute">Nur diese Spalten werden an den Browser gegeben. Die Felder bleiben änderbar.</p>
+            <legend className="px-1 text-xs font-semibold text-mute">{uiText("Andere Felder vorbelegen (optional)")}</legend>
+            <p className="text-xs text-mute">{uiText("Nur diese Spalten werden an den Browser gegeben. Die Felder bleiben änderbar.")}</p>
             {field.fill.map((m, i) => (
               <div key={i} className="flex items-end gap-2">
-                <div className="flex-1">{sel(`Spalte ${i + 1}`, m.column, cols, (v) => patch((f) => void (f.fill[i]!.column = v)))}</div>
+                <div className="flex-1">{sel(uiText("Spalte {0}", i + 1), m.column, cols, (v) => patch((f) => void (f.fill[i]!.column = v)))}</div>
                 <label className="block flex-1">
-                  <span className="label">→ Feld</span>
+                  <span className="label">{uiText("→ Feld")}</span>
                   <select className="input" value={m.fieldId} onChange={(e) => patch((f) => void (f.fill[i]!.fieldId = e.target.value))}>
                     {fillable.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -105,21 +106,21 @@ export function LookupSettings({ field }: { field: LookupField }) {
                     ))}
                   </select>
                 </label>
-                <button className="icon-btn mb-1" aria-label={`Vorbelegung ${i + 1} entfernen`} onClick={() => patch((f) => void f.fill.splice(i, 1))}>
+                <button className="icon-btn mb-1" aria-label={uiText("Vorbelegung {0} entfernen", i + 1)} onClick={() => patch((f) => void f.fill.splice(i, 1))}>
                   <Trash2 size={14} />
                 </button>
               </div>
             ))}
             {fillable.length > 0 && field.fill.length < 10 && (
               <button className="btn-ghost h-8 px-2 text-fobu" onClick={() => patch((f) => void f.fill.push({ column: cols[0] ?? "", fieldId: fillable[0]!.id }))}>
-                <Plus size={14} /> Vorbelegung hinzufügen
+                <Plus size={14} /> {uiText("Vorbelegung hinzufügen")}
               </button>
             )}
           </fieldset>
-          <p className="text-xs text-mute">Neue Daten hochladen (Bibliothek → Datenquellen) wirkt sofort auf alle Formulare. Beim Absenden prüft der Server die Auswahl erneut.</p>
+          <p className="text-xs text-mute">{uiText("Neue Daten hochladen (Bibliothek → Datenquellen) wirkt sofort auf alle Formulare. Beim Absenden prüft der Server die Auswahl erneut.")}</p>
         </>
       )}
-      {field.source.sourceId && sources.length > 0 && !src && <p className="text-xs text-danger">Die gewählte Datenquelle gibt es nicht mehr.</p>}
+      {field.source.sourceId && sources.length > 0 && !src && <p className="text-xs text-danger">{uiText("Die gewählte Datenquelle gibt es nicht mehr.")}</p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { uiText } from "./editorLanguage";
 import { create } from "zustand";
 import { type Draft, produce } from "immer";
 import { type Block, type Ending, type FormDefinition, type Page, isField } from "@fobu/schema";
@@ -159,7 +160,7 @@ export const ops = {
   },
 
   addPage(d: Draft<FormDefinition>, afterIndex: number): string {
-    const page: Page = { id: shortId(), title: `Seite ${d.pages.length + 1}`, blocks: [], rules: [] };
+    const page: Page = { id: shortId(), title: uiText("Seite {0}", d.pages.length + 1), blocks: [], rules: [] };
     d.pages.splice(afterIndex + 1, 0, page as Draft<Page>);
     return page.id;
   },
@@ -175,7 +176,7 @@ export const ops = {
   },
 
   addEnding(d: Draft<FormDefinition>): string {
-    const ending: Ending = { id: shortId(), title: "Danke!" };
+    const ending: Ending = { id: shortId(), title: uiText("Danke!") };
     d.endings.push(ending as Draft<Ending>);
     return ending.id;
   },

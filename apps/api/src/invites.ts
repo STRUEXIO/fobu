@@ -1,3 +1,4 @@
+import { uiText, uiRegion, withLanguage } from "./uiLanguage";
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { Automations, type Field, type FormDefinition } from "@fobu/schema";
@@ -213,15 +214,15 @@ export async function scheduleReminders(db: Db, now = new Date()) {
 export async function checkInvite(tx: Db, form: { id: string; automations: unknown }, token: unknown, required = false) {
   const onlyInvited = required || (Automations.safeParse(form.automations ?? {}).data?.invitations.onlyInvited ?? false);
   if (!isInviteToken(token)) {
-    if (onlyInvited) throw new HttpError(403, "Dieses Formular ist nur über einen persönlichen Einladungslink erreichbar.");
+    if (onlyInvited) throw new HttpError(403, uiText("Dieses Formular ist nur über einen persönlichen Einladungslink erreichbar."));
     return null;
   }
   const [inv] = await tx.select().from(schema.invitees).where(and(eq(schema.invitees.token, token), eq(schema.invitees.formId, form.id))).limit(1);
   if (!inv) {
-    if (onlyInvited) throw new HttpError(403, "Dieser Einladungslink ist ungültig.");
+    if (onlyInvited) throw new HttpError(403, uiText("Dieser Einladungslink ist ungültig."));
     return null;
   }
-  if (inv.completedAt) throw new HttpError(409, "Mit diesem Einladungslink wurde schon geantwortet. Vielen Dank!");
+  if (inv.completedAt) throw new HttpError(409, uiText("Mit diesem Einladungslink wurde schon geantwortet. Vielen Dank!"));
   return inv;
 }
 
@@ -294,18 +295,18 @@ function questionHtml(q: MailQuestion, link: string, accent: string, direct: boo
   const all = q.rows ? q.rows.flatMap((r) => r.options) : q.options;
   const hint =
     direct && completes.size === all.length && q.kind === "rows"
-      ? "Ein Klick genügt – deine Angabe wird gleich gespeichert. Die übrigen kannst du danach auf der Seite oder hier mit weiteren Klicks ergänzen."
+      ? uiText("Ein Klick genügt – deine Angabe wird gleich gespeichert. Die übrigen kannst du danach auf der Seite oder hier mit weiteren Klicks ergänzen.")
       : direct && completes.size === all.length && f.type === "multiple_choice"
-        ? "Ein Klick genügt – deine Auswahl wird gleich gespeichert. Weitere Antworten kannst du hier oder auf der Seite dazunehmen."
+        ? uiText("Ein Klick genügt – deine Auswahl wird gleich gespeichert. Weitere Antworten kannst du hier oder auf der Seite dazunehmen.")
         : direct && completes.size === all.length
-      ? "Ein Klick genügt – deine Antwort wird gleich gespeichert. Mit einem Klick auf eine andere Antwort kannst du sie ändern."
+      ? uiText("Ein Klick genügt – deine Antwort wird gleich gespeichert. Mit einem Klick auf eine andere Antwort kannst du sie ändern.")
       : q.kind === "rows"
-        ? "Ein Klick öffnet das Formular mit dieser Angabe – dort trägst du die übrigen ein."
+        ? uiText("Ein Klick öffnet das Formular mit dieser Angabe – dort trägst du die übrigen ein.")
         : f.type === "multiple_choice"
-          ? "Weitere Antworten kreuzt du danach im Formular an."
+          ? uiText("Weitere Antworten kreuzt du danach im Formular an.")
           : single
-            ? "Ein Klick öffnet das Formular mit deiner Antwort – dort nur noch absenden."
-            : "Ein Klick öffnet das Formular mit deiner Antwort – dort geht es weiter.";
+            ? uiText("Ein Klick öffnet das Formular mit deiner Antwort – dort nur noch absenden.")
+            : uiText("Ein Klick öffnet das Formular mit deiner Antwort – dort geht es weiter.");
   return `<div style="margin:22px 0;padding:18px;border:1px solid #e5e7eb;border-radius:10px;background:#fafafa">
 <div style="margin:0 0 12px;font-size:17px;font-weight:600;color:#111827">${esc(plainText(f.label))}</div>
 <div>${opts}</div>${ends}
@@ -317,8 +318,8 @@ function teaserHtml(q: MailQuestion, link: string): string {
   const rows = q.following
     .map((l) => `<div style="margin:0 0 8px;padding:10px 14px;border:1px dashed #d1d5db;border-radius:8px;background:#f9fafb"><div style="color:#4b5563">${esc(l)}</div><div style="font-size:12px;color:#6b7280">Nach der ersten Antwort</div></div>`)
     .join("");
-  const more = q.more ? `<div style="font-size:13px;color:#4b5563">+ ${q.more} weitere ${q.more === 1 ? "Frage" : "Fragen"}</div>` : "";
-  return `<a href="${esc(link)}" style="display:block;margin:0 0 22px;text-decoration:none;color:inherit"><div style="margin:0 0 8px;font-size:13px;font-weight:600;color:#374151">Danach geht es im Formular weiter:</div>${rows}${more}</a>`;
+  const more = q.more ? `<div style="font-size:13px;color:#4b5563">+ ${q.more} ${uiText("weitere")} ${q.more === 1 ? uiText("Frage") : uiText("Fragen")}</div>` : "";
+  return `<a href="${esc(link)}" style="display:block;margin:0 0 22px;text-decoration:none;color:inherit"><div style="margin:0 0 8px;font-size:13px;font-weight:600;color:#374151">${uiText("Danach geht es im Formular weiter:")}</div>${rows}${more}</a>`;
 }
 
 const plainText = (s: string) => s.replace(/\*\*|__|\*|_/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
@@ -351,28 +352,32 @@ export interface InviteMailOptions {
 }
 
 export function inviteMail(opts: InviteMailOptions): MailMessage {
+  return withLanguage(opts.def.settings.language, () => renderInvite(opts));
+}
+
+function renderInvite(opts: InviteMailOptions): MailMessage {
   const { def, question: q } = opts;
   const accent = def.theme.colors.primary;
-  const subject = (opts.test ? "[Test] " : "") + (opts.reminder ? "Erinnerung: " : "") + fill(opts.subject, opts.name, opts.data);
+  const subject = (opts.test ? "[Test] " : "") + (opts.reminder ? (uiText("Erinnerung:") + " ") : "") + fill(opts.subject, opts.name, opts.data);
   const body = fill(opts.body, opts.name, opts.data);
   const footer = opts.footer ?? { kind: "stop" };
-  const remindNote = opts.reminder ? "Du hast noch nicht geantwortet, deshalb diese Erinnerung. " : "";
+  const remindNote = opts.reminder ? (uiText("Du hast noch nicht geantwortet, deshalb diese Erinnerung.") + " ") : "";
   const footHtml =
     footer.kind === "unsubscribe"
-      ? `${remindNote}<a href="${esc(footer.url)}" style="color:#6b7280">Keine Einladungen mehr aus „${esc(footer.listName)}“</a>`
+      ? `${remindNote}<a href="${esc(footer.url)}" style="color:#6b7280">${esc(uiText("Keine Einladungen mehr aus „{0}“", footer.listName))}</a>`
       : footer.kind === "none"
         ? remindNote
-        : `${remindNote}<a href="${esc(opts.stopUrl)}" style="color:#6b7280">Keine Erinnerungen mehr</a>`;
-  const footText = footer.kind === "unsubscribe" ? `Keine Einladungen mehr aus „${footer.listName}“: ${footer.url}` : footer.kind === "none" ? "" : `Keine Erinnerungen mehr: ${opts.stopUrl}`;
+        : `${remindNote}<a href="${esc(opts.stopUrl)}" style="color:#6b7280">${uiText("Keine Erinnerungen mehr")}</a>`;
+  const footText = footer.kind === "unsubscribe" ? uiText("Keine Einladungen mehr aus „{0}“: {1}", footer.listName, footer.url) : footer.kind === "none" ? "" : uiText("Keine Erinnerungen mehr: {0}", opts.stopUrl);
   const align = def.theme.logoAlign;
   const logo = opts.logoUrl
     ? `<div style="margin:0 0 20px;text-align:${align}"><img src="${esc(opts.logoUrl)}" alt="${esc(def.title)}" height="${LOGO_HEIGHT[def.theme.logoSize]}" style="height:${LOGO_HEIGHT[def.theme.logoSize]}px;width:auto;max-width:100%;border:0"></div>`
     : "";
   const cta = q
-    ? `<p style="margin:0 0 6px;color:#4b5563;font-size:13px">${q.following.length || q.more ? "Lieber von vorn im Formular?" : "Lieber im Formular antworten?"} <a href="${esc(opts.link)}" style="color:${accent};font-weight:600">${esc(def.title)} öffnen</a></p>`
-    : `<p style="margin:20px 0"><a href="${esc(opts.link)}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:8px">${esc(def.title)} öffnen</a></p>`;
-  const note = opts.test ? "Testmail – die Links öffnen das Formular ohne persönliche Einladung." : "Der Link ist persönlich – bitte nicht weiterleiten.";
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+    ? `<p style="margin:0 0 6px;color:#4b5563;font-size:13px">${q.following.length || q.more ? uiText("Lieber von vorn im Formular?") : uiText("Lieber im Formular antworten?")} <a href="${esc(opts.link)}" style="color:${accent};font-weight:600">${esc(uiText("{0} öffnen", def.title))}</a></p>`
+    : `<p style="margin:20px 0"><a href="${esc(opts.link)}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:8px">${esc(uiText("{0} öffnen", def.title))}</a></p>`;
+  const note = opts.test ? uiText("Testmail – die Links öffnen das Formular ohne persönliche Einladung.") : uiText("Der Link ist persönlich – bitte nicht weiterleiten.");
+  const html = `<!doctype html><html lang="${uiRegion().slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;background:#f3f4f6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#111827;font-size:15px;line-height:1.55">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border-radius:10px;overflow:hidden">

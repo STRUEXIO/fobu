@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Hono } from "hono";
 import { and, eq, inArray } from "drizzle-orm";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -84,9 +85,9 @@ export function ssoModule(ctx: SsoDeps) {
 
   auth.get("/sso/:id/start", rateLimit({ perMinute: 30, key: ipKey }), async (c) => {
     const [p] = await db.select().from(schema.identityProviders).where(and(eq(schema.identityProviders.id, c.req.param("id")), eq(schema.identityProviders.enabled, true)));
-    if (!p) throw new HttpError(404, "Anbieter nicht gefunden");
+    if (!p) throw new HttpError(404, uiText("Anbieter nicht gefunden"));
     const d = await discover(f, p.issuer).catch((e) => {
-      throw new HttpError(502, e instanceof Error ? e.message : "Anbieter nicht erreichbar");
+      throw new HttpError(502, e instanceof Error ? e.message : uiText("Anbieter nicht erreichbar"));
     });
     const verifier = randomToken();
     const nonce = randomToken();
@@ -96,7 +97,7 @@ export function ssoModule(ctx: SsoDeps) {
     const back = ret && /^\/app\/[^/\\]/.test(ret) ? ret : "/app/";
     const state = seal(config.SESSION_SECRET, JSON.stringify({ p: p.id, n: nonce, v: verifier, b: browser, r: back, exp: Date.now() + 10 * 60_000 }));
     setCookie(c, STATE_COOKIE, browser, { httpOnly: true, sameSite: "Lax", secure: base().startsWith("https://"), path: "/api/v1/auth/sso", maxAge: 600 });
-    const q = new URLSearchParams({ response_type: "code", client_id: p.clientId, redirect_uri: redirectUri(base()), scope: p.scopes || "openid profile email", state, nonce, code_challenge: pkceChallenge(verifier), code_challenge_method: "S256" });
+    const q = new URLSearchParams({ response_type: "code", client_id: p.clientId, redirect_uri: redirectUri(base()), scope: p.scopes || uiText("openid profile email"), state, nonce, code_challenge: pkceChallenge(verifier), code_challenge_method: "S256" });
     return c.redirect(`${d.authorization_endpoint}?${q}`);
   });
 
@@ -107,15 +108,15 @@ export function ssoModule(ctx: SsoDeps) {
     try {
       st = JSON.parse(open(config.SESSION_SECRET, q.state ?? ""));
     } catch {
-      return fail("Ungültige Rückkehr vom Anbieter – bitte erneut anmelden.");
+      return fail(uiText("Ungültige Rückkehr vom Anbieter – bitte erneut anmelden."));
     }
     const cookie = getCookie(c, STATE_COOKIE);
     deleteCookie(c, STATE_COOKIE, { path: "/api/v1/auth/sso" });
     // Anmeldung muss in diesem Browser begonnen worden sein (Schutz vor untergeschobenen Logins)
-    if (!cookie || cookie !== st.b || st.exp < Date.now()) return fail("Die Anmeldung ist abgelaufen – bitte erneut starten.");
-    if (q.error) return fail(q.error === "access_denied" ? "Anmeldung abgebrochen." : `Anbieter meldet: ${q.error_description ?? q.error}`);
+    if (!cookie || cookie !== st.b || st.exp < Date.now()) return fail(uiText("Die Anmeldung ist abgelaufen – bitte erneut starten."));
+    if (q.error) return fail(q.error === "access_denied" ? uiText("Anmeldung abgebrochen.") : uiText("Anbieter meldet: {0}", q.error_description ?? q.error));
     const [p] = await db.select().from(schema.identityProviders).where(eq(schema.identityProviders.id, st.p));
-    if (!p || !p.enabled || !q.code) return fail("Dieser Anbieter ist nicht mehr aktiv.");
+    if (!p || !p.enabled || !q.code) return fail(uiText("Dieser Anbieter ist nicht mehr aktiv."));
     try {
       const d = await discover(f, p.issuer);
       const tokens = await exchangeCode(f, d, { clientId: p.clientId, clientSecret: secretOf(p), code: q.code, verifier: st.v, redirectUri: redirectUri(base()) });
@@ -128,7 +129,7 @@ export function ssoModule(ctx: SsoDeps) {
       await ctx.auditRaw(p.workspaceId, user.id, user.email, "auth.login_sso", { type: "provider", id: p.id, label: p.label }, user.created ? { created: true } : undefined, ipKey(c));
       return c.redirect(`${base()}${st.r}`);
     } catch (e) {
-      const msg = e instanceof OidcError || e instanceof HttpError ? e.message : "Anmeldung fehlgeschlagen.";
+      const msg = e instanceof OidcError || e instanceof HttpError ? e.message : uiText("Anmeldung fehlgeschlagen.");
       if (!(e instanceof OidcError || e instanceof HttpError)) console.error("[sso]", e);
       await ctx.auditRaw(p.workspaceId, null, null, "auth.login_sso_failed", { type: "provider", id: p.id, label: p.label }, { error: msg }, ipKey(c));
       return fail(msg);
@@ -150,15 +151,15 @@ export function ssoModule(ctx: SsoDeps) {
       const [link] = await tx.select().from(schema.userIdentities).where(and(eq(schema.userIdentities.providerId, p.id), eq(schema.userIdentities.subject, claims.sub)));
       let userId = link?.userId;
       if (!userId) {
-        if (!domainOk) throw new HttpError(403, "Mit dieser E-Mail-Domain ist die Anmeldung nicht freigegeben.");
+        if (!domainOk) throw new HttpError(403, uiText("Mit dieser E-Mail-Domain ist die Anmeldung nicht freigegeben."));
         const [existing] = email ? await tx.select().from(schema.users).where(eq(schema.users.email, email)) : [];
         if (existing) {
           // Vorhandenes Konto nur über eine bestätigte Adresse übernehmen – sonst ließe sich ein fremdes Konto kapern.
-          if (!verified) throw new HttpError(403, "Für diese E-Mail-Adresse gibt es schon ein Konto. Die Adresse ist beim Anbieter nicht bestätigt – bitte an einen Administrator wenden.");
+          if (!verified) throw new HttpError(403, uiText("Für diese E-Mail-Adresse gibt es schon ein Konto. Die Adresse ist beim Anbieter nicht bestätigt – bitte an einen Administrator wenden."));
           userId = existing.id;
         } else {
-          if (!p.autoCreate) throw new HttpError(403, "Für dich gibt es noch kein Konto. Bitte an einen Administrator wenden.");
-          if (!email) throw new HttpError(403, "Der Anbieter liefert keine E-Mail-Adresse (Scope „email“ freigeben).");
+          if (!p.autoCreate) throw new HttpError(403, uiText("Für dich gibt es noch kein Konto. Bitte an einen Administrator wenden."));
+          if (!email) throw new HttpError(403, uiText("Der Anbieter liefert keine E-Mail-Adresse (Scope „email“ freigeben)."));
           userId = newId();
           created = true;
           await tx.insert(schema.users).values({ id: userId, email, name, passwordHash: NO_PASSWORD });
@@ -167,8 +168,8 @@ export function ssoModule(ctx: SsoDeps) {
         await tx.insert(schema.userIdentities).values({ providerId: p.id, subject: claims.sub, userId });
       }
       const [u] = await tx.select().from(schema.users).where(eq(schema.users.id, userId));
-      if (!u) throw new HttpError(403, "Konto nicht gefunden.");
-      if (u.disabledAt) throw new HttpError(403, "Dieses Konto ist deaktiviert. Wende dich an einen Administrator.");
+      if (!u) throw new HttpError(403, uiText("Konto nicht gefunden."));
+      if (u.disabledAt) throw new HttpError(403, uiText("Dieses Konto ist deaktiviert. Wende dich an einen Administrator."));
       await tx.update(schema.userIdentities).set({ lastLoginAt: new Date() }).where(and(eq(schema.userIdentities.providerId, p.id), eq(schema.userIdentities.subject, claims.sub)));
       if (!u.name && name) await tx.update(schema.users).set({ name }).where(eq(schema.users.id, u.id));
       await syncGroups(tx as Db, p, u.id, claimValues(claims, p.groupsClaim, p.clientId));
@@ -255,13 +256,13 @@ export function ssoModule(ctx: SsoDeps) {
 
   const clean = async (workspaceId: string, raw: unknown) => {
     const b = ProviderInput.safeParse(raw);
-    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     const groupIds = (b.data.mappings ?? []).map((m) => m.groupId).filter((g): g is string => !!g);
     if (groupIds.length) {
       const ok = await db.select({ id: schema.groups.id }).from(schema.groups).where(and(eq(schema.groups.workspaceId, workspaceId), inArray(schema.groups.id, groupIds)));
-      if (ok.length !== new Set(groupIds).size) throw new HttpError(400, "Zuordnung zu einer unbekannten Gruppe.");
+      if (ok.length !== new Set(groupIds).size) throw new HttpError(400, uiText("Zuordnung zu einer unbekannten Gruppe."));
     }
-    if ((b.data.mappings ?? []).some((m) => !m.groupId && !m.admin)) throw new HttpError(400, "Jede Zuordnung braucht eine Gruppe oder „Administrator“.");
+    if ((b.data.mappings ?? []).some((m) => !m.groupId && !m.admin)) throw new HttpError(400, uiText("Jede Zuordnung braucht eine Gruppe oder „Administrator“."));
     return b.data;
   };
 
@@ -276,7 +277,7 @@ export function ssoModule(ctx: SsoDeps) {
       issuer: d.issuer.replace(/\/+$/, ""),
       clientId: d.clientId,
       clientSecretEnc: d.clientSecret ? seal(config.SESSION_SECRET, d.clientSecret) : null,
-      scopes: d.scopes || "openid profile email",
+      scopes: d.scopes || uiText("openid profile email"),
       enabled: d.enabled ?? true,
       autoCreate: d.autoCreate ?? true,
       allowedDomains: d.allowedDomains ?? [],
@@ -293,7 +294,7 @@ export function ssoModule(ctx: SsoDeps) {
     const user = c.get("user");
     ownerOnly(user);
     const [p] = await db.select().from(schema.identityProviders).where(and(eq(schema.identityProviders.id, c.req.param("id")), eq(schema.identityProviders.workspaceId, user.workspaceId)));
-    if (!p) throw new HttpError(404, "Anbieter nicht gefunden");
+    if (!p) throw new HttpError(404, uiText("Anbieter nicht gefunden"));
     const d = await clean(user.workspaceId, await json(c));
     const [row] = await db
       .update(schema.identityProviders)
@@ -320,7 +321,7 @@ export function ssoModule(ctx: SsoDeps) {
     const user = c.get("user");
     ownerOnly(user);
     const [p] = await db.select().from(schema.identityProviders).where(and(eq(schema.identityProviders.id, c.req.param("id")), eq(schema.identityProviders.workspaceId, user.workspaceId)));
-    if (!p) throw new HttpError(404, "Anbieter nicht gefunden");
+    if (!p) throw new HttpError(404, uiText("Anbieter nicht gefunden"));
     await db.delete(schema.identityProviders).where(eq(schema.identityProviders.id, p.id));
     await audit(c, "sso.delete", { type: "provider", id: p.id, label: p.label });
     return c.json({ ok: true });
@@ -344,11 +345,11 @@ export function ssoModule(ctx: SsoDeps) {
     const user = c.get("user");
     ownerOnly(user);
     const b = z.object({ passwordLogin: z.enum(["all", "admins"]) }).safeParse(await json(c));
-    if (!b.success) throw new HttpError(400, "Ungültige Angabe");
+    if (!b.success) throw new HttpError(400, uiText("Ungültige Angabe"));
     const [ws] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, user.workspaceId));
     if (b.data.passwordLogin === "admins") {
       const active = await db.select({ id: schema.identityProviders.id }).from(schema.identityProviders).where(and(eq(schema.identityProviders.workspaceId, user.workspaceId), eq(schema.identityProviders.enabled, true)));
-      if (!active.length) throw new HttpError(409, "Erst einen aktiven Anbieter einrichten – sonst kann sich niemand außer Administratoren anmelden.");
+      if (!active.length) throw new HttpError(409, uiText("Erst einen aktiven Anbieter einrichten – sonst kann sich niemand außer Administratoren anmelden."));
     }
     await db.update(schema.workspaces).set({ settings: { ...((ws?.settings as object) ?? {}), passwordLogin: b.data.passwordLogin } }).where(eq(schema.workspaces.id, user.workspaceId));
     await audit(c, "sso.settings", {}, b.data);

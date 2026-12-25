@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/standaloneLanguage";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FormDefinition } from "@fobu/schema";
 import { FormApp } from "./FormApp";
@@ -18,7 +19,7 @@ export function Demo({ slug }: { slug: string }) {
   const [def, setDef] = useState<FormDefinition | null | undefined>(undefined);
   const [client] = useState(() => new LocalClient());
   useEffect(() => {
-    loadExamples().then((m) => setDef(m.getExample(slug) ?? null), () => setDef(null));
+    loadExamples().then((m) => setDef(uiRegion() === "en-GB" ? (m.bundledTemplates("en").templates.find(t => t.slug === slug)?.input as FormDefinition | undefined) ?? null : m.getExample(slug) ?? null), () => setDef(null));
   }, [slug]);
   if (def === undefined) return <div class="fb-loading" aria-busy="true" />;
   if (!def) return <MessageView title={t.notFoundTitle} body={t.notFoundBody} />;
@@ -65,7 +66,7 @@ function Preview() {
     <>
       {testing && (
         <p class="fb-test-banner" role="status">
-          Testmodus: Antworten werden als Test gespeichert
+          {uiText("Testmodus: Antworten werden als Test gespeichert")}
         </p>
       )}
       <FormApp key={rev} def={def} versionId="preview" client={client} draftKey={null} />
@@ -76,17 +77,17 @@ function Preview() {
 export function Index() {
   const [examples, setExamples] = useState<Array<{ slug: string; title: string; description: string }>>([]);
   useEffect(() => {
-    document.title = "Fobu – Beispielformulare";
-    void loadExamples().then((m) => setExamples(m.EXAMPLES));
+    document.title = uiText("Fobu – Beispielformulare");
+    void loadExamples().then((m) => setExamples(m.bundledTemplates(uiRegion()).templates.slice(0, m.EXAMPLES.length)));
   }, []);
   return (
     <div class="fb-index">
-      <h1>Beispielformulare</h1>
-      <p>Alle Eingaben bleiben in deinem Browser.</p>
+      <h1>{uiText("Beispielformulare")}</h1>
+      <p>{uiText("Alle Eingaben bleiben in deinem Browser.")}</p>
       <ul>
         {examples.map((ex) => (
           <li key={ex.slug}>
-            <a href={`/demo/${ex.slug}`}>{ex.title}</a>
+            <a href={`/demo/${ex.slug}${uiRegion() === "en-GB" ? "?lang=en" : ""}`}>{ex.title}</a>
             <span>{ex.description}</span>
           </li>
         ))}

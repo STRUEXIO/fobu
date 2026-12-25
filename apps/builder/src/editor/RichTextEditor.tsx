@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -124,34 +125,34 @@ export function RichTextEditor({
       <Icon size={14} />
     </button>
   );
-  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Strg+";
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : uiText("Strg+");
 
   return (
     <div className={`fb-rte group/rte ${className}`} ref={editorRef}>
-      <div role="toolbar" aria-label={`${label}: Formatierung`} className={`-ml-1 mb-1 flex flex-wrap items-center gap-0.5 transition-opacity ${state?.focused || linkOpen || phOpen ? "opacity-100" : "opacity-0 group-hover/rte:opacity-100 focus-within:opacity-100"}`}>
-        {btn(state?.bold, "Fett", Bold, () => editor.chain().focus().toggleBold().run(), `${mod}B`)}
-        {btn(state?.italic, "Kursiv", Italic, () => editor.chain().focus().toggleItalic().run(), `${mod}I`)}
-        {btn(state?.strike, "Durchgestrichen", Strikethrough, () => editor.chain().focus().toggleStrike().run())}
+      <div role="toolbar" aria-label={uiText("{0}: Formatierung", label)} className={`-ml-1 mb-1 flex flex-wrap items-center gap-0.5 transition-opacity ${state?.focused || linkOpen || phOpen ? "opacity-100" : "opacity-0 group-hover/rte:opacity-100 focus-within:opacity-100"}`}>
+        {btn(state?.bold, uiText("Fett"), Bold, () => editor.chain().focus().toggleBold().run(), `${mod}B`)}
+        {btn(state?.italic, uiText("Kursiv"), Italic, () => editor.chain().focus().toggleItalic().run(), `${mod}I`)}
+        {btn(state?.strike, uiText("Durchgestrichen"), Strikethrough, () => editor.chain().focus().toggleStrike().run())}
         <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-        {btn(state?.link, state?.link ? "Link bearbeiten" : "Link einfügen", Link2, () => setLinkOpen(true), `${mod}K`)}
-        {state?.link && btn(false, "Link entfernen", Unlink, () => editor.chain().focus().extendMarkRange("link").unsetLink().run())}
+        {btn(state?.link, state?.link ? uiText("Link bearbeiten") : uiText("Link einfügen"), Link2, () => setLinkOpen(true), `${mod}K`)}
+        {state?.link && btn(false, uiText("Link entfernen"), Unlink, () => editor.chain().focus().extendMarkRange("link").unsetLink().run())}
         <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-        {btn(state?.bullet, "Aufzählung", List, () => editor.chain().focus().toggleBulletList().run())}
-        {btn(state?.ordered, "Nummerierte Liste", ListOrdered, () => editor.chain().focus().toggleOrderedList().run())}
+        {btn(state?.bullet, uiText("Aufzählung"), List, () => editor.chain().focus().toggleBulletList().run())}
+        {btn(state?.ordered, uiText("Nummerierte Liste"), ListOrdered, () => editor.chain().focus().toggleOrderedList().run())}
         <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
         <button
           ref={phBtn}
           type="button"
           className={`inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-black/5 ${phOpen ? "bg-fobu-tint text-fobu-deep" : "text-ink-soft"}`}
           aria-expanded={phOpen}
-          title="Antwort einsetzen, z. B. den Vornamen"
+          title={uiText("Antwort einsetzen, z. B. den Vornamen")}
           onMouseDown={(e) => {
             e.preventDefault();
             phSel.current = currentSelection();
           }}
           onClick={() => setPhOpen((o) => !o)}
         >
-          <Braces size={14} aria-hidden="true" /> Antwort einsetzen
+          <Braces size={14} aria-hidden="true" /> {uiText("Antwort einsetzen")}
         </button>
       </div>
       {phOpen && phBtn.current && (
@@ -221,14 +222,14 @@ function LinkForm({ initial, onSave, onCancel }: { initial: string; onSave: (hre
       }}
       onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onCancel())}
     >
-      <input className="input h-8 min-w-48 flex-1" autoFocus aria-label="Linkadresse" placeholder="https://… oder name@beispiel.de" value={v} onChange={(e) => setV(e.target.value)} />
+      <input className="input h-8 min-w-48 flex-1" autoFocus aria-label={uiText("Linkadresse")} placeholder={uiText("https://… oder name@beispiel.de")} value={v} onChange={(e) => setV(e.target.value)} />
       <button type="submit" className="btn-primary h-8" disabled={bad}>
-        {initial ? "Übernehmen" : "Link setzen"}
+        {initial ? uiText("Übernehmen") : uiText("Link setzen")}
       </button>
       <button type="button" className="btn-ghost h-8" onClick={onCancel}>
-        Abbrechen
+        {uiText("Abbrechen")}
       </button>
-      {bad && <p className="w-full text-xs text-danger">Nur Web-Adressen (https://…) und E-Mail-Adressen sind erlaubt.</p>}
+      {bad && <p className="w-full text-xs text-danger">{uiText("Nur Web-Adressen (https://…) und E-Mail-Adressen sind erlaubt.")}</p>}
     </form>
   );
 }

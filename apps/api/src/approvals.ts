@@ -1,3 +1,5 @@
+import { localize } from "@fobu/engine";
+import { uiText } from "./uiLanguage";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
@@ -111,6 +113,7 @@ function applicantEmail(def: FormDefinition, automations: unknown, cfg: Approval
 }
 
 interface JobCtx {
+  lang?: string;
   form: typeof schema.forms.$inferSelect;
   def: FormDefinition;
   sub: SubmissionView;
@@ -143,11 +146,11 @@ export async function runApprovalJob(deps: { db: Db; mailer: Mailer; config: Con
     // Link-Token erst beim Versand erzeugen; gespeichert wird nur der Hash.
     const token = randomBytes(24).toString("base64url");
     await deps.db.update(schema.approvals).set({ queryTokenHash: sha256(token) }).where(eq(schema.approvals.id, a.id));
-    await deps.mailer.send(approvalMail({ kind: "query", def: ctx.def, sub: ctx.sub, to, comment: p.comment ?? null, url: `${base}/f/${ctx.form.slug}/rueckfrage#${token}` }));
+    await deps.mailer.send(approvalMail({ kind: "query", def: localize(ctx.def, ctx.lang), sub: ctx.sub, to, comment: p.comment ?? null, url: `${base}/f/${ctx.form.slug}/rueckfrage#${token}` }));
     return;
   }
   if (!cfg.notifyApplicant) return;
-  await deps.mailer.send(approvalMail({ kind: p.kind, def: ctx.def, sub: ctx.sub, to, comment: p.comment ?? null, url: "" }));
+  await deps.mailer.send(approvalMail({ kind: p.kind, def: localize(ctx.def, ctx.lang), sub: ctx.sub, to, comment: p.comment ?? null, url: "" }));
 }
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -182,14 +185,14 @@ export function registerApprovalRoutes(admin: Hono<Env>, d: Omit<Deps, "rateLimi
     for (const s of Array.isArray(body.steps) ? body.steps.slice(0, 5) : []) {
       const name = String(s?.name ?? "").trim().slice(0, 60);
       const ids = Array.isArray(s?.approverIds) ? [...new Set(s.approverIds.filter((x): x is string => typeof x === "string"))].slice(0, 20) : [];
-      if (!name) throw new HttpError(400, "Jeder Schritt braucht einen Namen.");
-      if (!ids.length) throw new HttpError(400, `Schritt „${name}“: mindestens eine Person auswählen.`);
+      if (!name) throw new HttpError(400, uiText("Jeder Schritt braucht einen Namen."));
+      if (!ids.length) throw new HttpError(400, uiText("Schritt „{0}“: mindestens eine Person auswählen.", name));
       for (const id of ids) {
         const m = members.find((x) => x.id === id);
-        if (!m) throw new HttpError(400, "Freigebende müssen zum Team gehören.");
+        if (!m) throw new HttpError(400, uiText("Freigebende müssen zum Team gehören."));
         // Freigebende müssen die Antworten sehen dürfen – sonst bleibt der Prozess hängen.
         const lvl = formLevel(await loadAccess(db, { id: m.id, email: m.email, name: m.name, role: m.role, workspaceId: user.workspaceId }), form);
-        if (!lvl || rank(lvl) < rank("responses")) throw new HttpError(400, `${m.name || m.email} darf die Antworten dieses Formulars nicht sehen. Bitte zuerst unter „Teilen“ mindestens „Antworten“ freigeben.`);
+        if (!lvl || rank(lvl) < rank("responses")) throw new HttpError(400, uiText("{0} darf die Antworten dieses Formulars nicht sehen. Bitte zuerst unter „Teilen“ mindestens „Antworten“ freigeben.", m.name || m.email));
       }
       const days = Number(s?.deadlineDays);
       steps.push({ id: typeof s?.id === "string" && s.id ? s.id.slice(0, 32) : newId(), name, approverIds: ids, deadlineDays: Number.isFinite(days) && days >= 1 ? Math.min(Math.round(days), 365) : null });
@@ -197,13 +200,13 @@ export function registerApprovalRoutes(admin: Hono<Env>, d: Omit<Deps, "rateLimi
     const def = (form.draft ?? {}) as FormDefinition;
     const emailField = typeof body.applicantEmailFieldId === "string" && def.pages?.some((p) => p.blocks.some((b) => b.id === body.applicantEmailFieldId && b.type === "email")) ? body.applicantEmailFieldId : null;
     const next: ApprovalConfig = { enabled: body.enabled === true && steps.length > 0, steps, applicantEmailFieldId: emailField, notifyApplicant: body.notifyApplicant !== false };
-    if (body.enabled === true && !steps.length) throw new HttpError(400, "Mindestens ein Freigabeschritt nötig.");
+    if (body.enabled === true && !steps.length) throw new HttpError(400, uiText("Mindestens ein Freigabeschritt nötig."));
     await db.update(schema.forms).set({ approval: next }).where(eq(schema.forms.id, form.id));
     await audit(c, "form.approval", { type: "form", id: form.id, label: form.title }, { enabled: next.enabled, steps: steps.length });
     // Laufende Vorgänge behalten ihren Ablauf – Umstellen nur ausdrücklich (mit Protokoll).
     let migrated = 0;
     if ((body as { applyToOpen?: unknown }).applyToOpen === true) {
-      if (!next.enabled) throw new HttpError(400, "Zum Umstellen muss der Freigabeprozess eingeschaltet sein.");
+      if (!next.enabled) throw new HttpError(400, uiText("Zum Umstellen muss der Freigabeprozess eingeschaltet sein."));
       migrated = await migrateOpen(form, next.steps, user.id);
       await audit(c, "form.approval_migrate", { type: "form", id: form.id, label: form.title }, { migrated });
     }
@@ -230,7 +233,7 @@ export function registerApprovalRoutes(admin: Hono<Env>, d: Omit<Deps, "rateLimi
           .where(and(eq(schema.approvals.id, a.id), eq(schema.approvals.step, a.step), eq(schema.approvals.status, a.status)))
           .returning({ id: schema.approvals.id });
         if (!ok) return;
-        await tx.insert(schema.approvalEvents).values({ id: newId(), approvalId: a.id, userId, action: "migrated", step: to, comment: `Ablauf geändert: „${old[a.step]?.name ?? `Schritt ${a.step + 1}`}“ → „${steps[to]?.name ?? `Schritt ${to + 1}`}“` });
+        await tx.insert(schema.approvalEvents).values({ id: newId(), approvalId: a.id, userId, action: "migrated", step: to, comment: uiText("Ablauf geändert: „{0}“ → „{1}“", old[a.step]?.name ?? uiText("Schritt {0}", a.step + 1), steps[to]?.name ?? uiText("Schritt {0}", to + 1)) });
         if (a.status === "pending") await tx.insert(schema.jobs).values(job({ type: "approval", kind: "request", approvalId: a.id }));
       });
     }
@@ -243,8 +246,8 @@ export function registerApprovalRoutes(admin: Hono<Env>, d: Omit<Deps, "rateLimi
     const list = await openOutdated(form.id, steps);
     const groups = new Map<string, { from: string; to: string; count: number }>();
     for (const { a, old, to } of list) {
-      const from = old[a.step]?.name ?? `Schritt ${a.step + 1}`;
-      const target = steps[to]?.name ?? `Schritt ${to + 1}`;
+      const from = old[a.step]?.name ?? uiText("Schritt {0}", a.step + 1);
+      const target = steps[to]?.name ?? uiText("Schritt {0}", to + 1);
       const k = `${from}→${target}`;
       groups.set(k, { from, to: target, count: (groups.get(k)?.count ?? 0) + 1 });
     }
@@ -293,16 +296,16 @@ export function registerApprovalRoutes(admin: Hono<Env>, d: Omit<Deps, "rateLimi
   admin.post("/forms/:id/submissions/:sid/approval", async (c) => {
     const user = c.get("user");
     const { form, a } = await loadFor(c);
-    if (!a) throw new HttpError(404, "Für diese Antwort läuft keine Freigabe.");
+    if (!a) throw new HttpError(404, uiText("Für diese Antwort läuft keine Freigabe."));
     const cfg = { steps: stepsOf(a, form) };
     const body = ((await json(c)) ?? {}) as { action?: unknown; comment?: unknown };
     const action = body.action;
     const comment = typeof body.comment === "string" ? body.comment.trim().slice(0, 4000) : "";
-    if (action !== "approve" && action !== "reject" && action !== "query") throw new HttpError(400, "Unbekannte Aktion");
-    if (a.status === "withdrawn") throw new HttpError(409, "Die Antwort wurde zurückgezogen – es gibt nichts mehr zu entscheiden.");
-    if (a.status === "approved" || a.status === "rejected") throw new HttpError(409, "Darüber wurde bereits entschieden.");
-    if (!(await mayDecide(c, form, cfg.steps, a.step, user))) throw new HttpError(403, "Du bist für diesen Schritt nicht als freigebende Person eingetragen.");
-    if (action === "query" && !comment) throw new HttpError(400, "Bitte die Rückfrage formulieren.");
+    if (action !== "approve" && action !== "reject" && action !== "query") throw new HttpError(400, uiText("Unbekannte Aktion"));
+    if (a.status === "withdrawn") throw new HttpError(409, uiText("Die Antwort wurde zurückgezogen – es gibt nichts mehr zu entscheiden."));
+    if (a.status === "approved" || a.status === "rejected") throw new HttpError(409, uiText("Darüber wurde bereits entschieden."));
+    if (!(await mayDecide(c, form, cfg.steps, a.step, user))) throw new HttpError(403, uiText("Du bist für diesen Schritt nicht als freigebende Person eingetragen."));
+    if (action === "query" && !comment) throw new HttpError(400, uiText("Bitte die Rückfrage formulieren."));
 
     const now = new Date();
     const result = await db.transaction(async (tx) => {
@@ -328,7 +331,7 @@ export function registerApprovalRoutes(admin: Hono<Env>, d: Omit<Deps, "rateLimi
         .set({ ...next, updatedAt: now })
         .where(guard)
         .returning({ id: schema.approvals.id });
-      if (!ok) throw new HttpError(409, "Jemand anderes hat gerade entschieden. Bitte neu laden.");
+      if (!ok) throw new HttpError(409, uiText("Jemand anderes hat gerade entschieden. Bitte neu laden."));
       await tx.insert(schema.approvalEvents).values({ id: newId(), approvalId: a.id, userId: user.id, action: action === "approve" ? "approved" : action === "reject" ? "rejected" : "query", step: a.step, comment: comment || null });
       await tx.insert(schema.jobs).values(jobs.map(job));
       return next;
@@ -369,13 +372,13 @@ export function registerApprovalPublicRoutes(pub: Hono<Env>, d: Pick<Deps, "db" 
   const { db } = d;
 
   const loadQuery = async (token: string) => {
-    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new HttpError(404, "Link ungültig");
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new HttpError(404, uiText("Link ungültig"));
     const [row] = await db
       .select({ a: schema.approvals, form: schema.forms })
       .from(schema.approvals)
       .innerJoin(schema.forms, eq(schema.forms.id, schema.approvals.formId))
       .where(eq(schema.approvals.queryTokenHash, sha256(token)));
-    if (!row) throw new HttpError(404, "Dieser Link ist ungültig oder die Rückfrage wurde schon beantwortet.");
+    if (!row) throw new HttpError(404, uiText("Dieser Link ist ungültig oder die Rückfrage wurde schon beantwortet."));
     return row;
   };
 
@@ -406,14 +409,14 @@ export function registerApprovalPublicRoutes(pub: Hono<Env>, d: Pick<Deps, "db" 
     } catch {
       /* leer */
     }
-    if (!reply) throw new HttpError(400, "Bitte eine Antwort eingeben.");
+    if (!reply) throw new HttpError(400, uiText("Bitte eine Antwort eingeben."));
     await db.transaction(async (tx) => {
       const [ok] = await tx
         .update(schema.approvals)
         .set({ status: "pending", queryTokenHash: null, updatedAt: new Date() })
         .where(and(eq(schema.approvals.id, a.id), eq(schema.approvals.status, "query")))
         .returning({ id: schema.approvals.id });
-      if (!ok) throw new HttpError(409, "Die Rückfrage ist nicht mehr offen.");
+      if (!ok) throw new HttpError(409, uiText("Die Rückfrage ist nicht mehr offen."));
       await tx.insert(schema.approvalEvents).values({ id: newId(), approvalId: a.id, userId: null, action: "answered", step: a.step, comment: reply });
       await tx.insert(schema.jobs).values(job({ type: "approval", kind: "request", approvalId: a.id }));
     });
@@ -436,7 +439,7 @@ export async function withdrawApproval(tx: Db, submissionId: string, userId: str
 export async function noteApprovalEdit(tx: Db, submissionId: string, userId: string | null, source: "team" | "self", labels: string[]) {
   const [a] = await tx.select({ id: schema.approvals.id, step: schema.approvals.step }).from(schema.approvals).where(eq(schema.approvals.submissionId, submissionId));
   if (!a) return;
-  const who = source === "self" ? "Von der antwortenden Person geändert" : "Vom Team geändert";
+  const who = source === "self" ? uiText("Von der antwortenden Person geändert") : uiText("Vom Team geändert");
   await tx.insert(schema.approvalEvents).values({ id: newId(), approvalId: a.id, userId, action: "edited", step: a.step, comment: `${who}: ${labels.join(", ")}`.slice(0, 4000) });
 }
 

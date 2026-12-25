@@ -1,3 +1,4 @@
+import { uiText } from "./lib/editorLanguage";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Me } from "./lib/api";
 import { usePath } from "./lib/router";
@@ -45,7 +46,7 @@ function Routes() {
       // Nur 401 heißt „nicht angemeldet“. Offline oder Serverfehler dürfen nicht zur Anmeldeseite führen.
       (e) => {
         if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setMe(null);
-        else setBootError(e instanceof ApiError ? e.message : "Fobu ist gerade nicht erreichbar.");
+        else setBootError(e instanceof ApiError ? e.message : uiText("Fobu ist gerade nicht erreichbar."));
       },
     );
   }, []);

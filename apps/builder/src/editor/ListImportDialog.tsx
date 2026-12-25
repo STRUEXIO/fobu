@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileUp, X } from "lucide-react";
@@ -30,7 +31,7 @@ export function ListImportDialog({ title, existing, onImport, onClose }: { title
 
   const load = async (file: File) => {
     setError(null);
-    if (file.size > 3 * 1024 * 1024) return setError("Datei zu groß (höchstens 3 MB).");
+    if (file.size > 3 * 1024 * 1024) return setError(uiText("Datei zu groß (höchstens 3 MB)."));
     setBusy(true);
     try {
       if (/\.(txt)$/i.test(file.name)) {
@@ -41,14 +42,14 @@ export function ListImportDialog({ title, existing, onImport, onClose }: { title
         let bin = "";
         for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
         const { rows } = await api.readTable(file.name, btoa(bin));
-        if (!rows.length) throw new ApiError(400, "Die Datei enthält keine Daten.");
+        if (!rows.length) throw new ApiError(400, uiText("Die Datei enthält keine Daten."));
         setTable({ name: file.name, rows });
         setCol(0);
         // Kopfzeile vermuten: nur dann, wenn es mehr als eine Zeile gibt
         setHeader(rows.length > 1);
       }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Datei konnte nicht gelesen werden.");
+      setError(e instanceof ApiError ? e.message : uiText("Datei konnte nicht gelesen werden."));
     } finally {
       setBusy(false);
     }
@@ -60,55 +61,55 @@ export function ListImportDialog({ title, existing, onImport, onClose }: { title
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="li-h" className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-card)] bg-paper shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <h2 id="li-h" className="flex-1 font-bold">
-            {title} einfügen
+            {title} {uiText("einfügen")}
           </h2>
-          <button className="icon-btn" aria-label="Schließen" onClick={onClose}>
+          <button className="icon-btn" aria-label={uiText("Schließen")} onClick={onClose}>
             <X size={16} />
           </button>
         </div>
         <div className="space-y-3 overflow-auto p-4 text-sm">
           {!table ? (
             <label className="block">
-              <span className="label">Eine Zeile = ein Eintrag (auch direkt aus Excel oder Word kopiert)</span>
-              <textarea className="input min-h-40 font-mono text-[13px]" autoFocus value={text} placeholder={"Die Vorträge\nDie Workshops\nDer Austausch"} onChange={(e) => setText(e.target.value)} />
+              <span className="label">{uiText("Eine Zeile = ein Eintrag (auch direkt aus Excel oder Word kopiert)")}</span>
+              <textarea className="input min-h-40 font-mono text-[13px]" autoFocus value={text} placeholder={uiText("Die Vorträge\nDie Workshops\nDer Austausch")} onChange={(e) => setText(e.target.value)} />
             </label>
           ) : (
             <div className="space-y-2 rounded-md border border-line p-3">
               <p className="flex items-center gap-2">
                 <b className="flex-1 truncate">{table.name}</b>
                 <button className="text-xs underline" onClick={() => setTable(null)}>
-                  Stattdessen Text einfügen
+                  {uiText("Stattdessen Text einfügen")}
                 </button>
               </p>
               {cols > 1 && (
                 <label className="block">
-                  <span className="label">Spalte</span>
+                  <span className="label">{uiText("Spalte")}</span>
                   <select className="input" value={col} onChange={(e) => setCol(Number(e.target.value))}>
                     {Array.from({ length: cols }, (_, i) => (
                       <option key={i} value={i}>
-                        {(header && table.rows[0]?.[i]) || `Spalte ${i + 1}`}
+                        {(header && table.rows[0]?.[i]) || uiText("Spalte {0}", i + 1)}
                       </option>
                     ))}
                   </select>
                 </label>
               )}
               <label className="flex items-center gap-2">
-                <input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} /> Erste Zeile ist eine Überschrift
+                <input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} /> {uiText("Erste Zeile ist eine Überschrift")}
               </label>
             </div>
           )}
           <label className="btn-outline inline-flex h-9 cursor-pointer">
-            <FileUp size={15} aria-hidden="true" /> {busy ? "Wird gelesen …" : "Excel oder CSV hochladen"}
+            <FileUp size={15} aria-hidden="true" /> {busy ? uiText("Wird gelesen …") : uiText("Excel oder CSV hochladen")}
             <input type="file" className="sr-only" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => e.target.files?.[0] && void load(e.target.files[0])} />
           </label>
           {existing.some((e) => e.trim()) && (
             <fieldset className="flex flex-wrap gap-4">
-              <legend className="sr-only">Vorhandene Einträge</legend>
+              <legend className="sr-only">{uiText("Vorhandene Einträge")}</legend>
               <label className="flex items-center gap-2">
-                <input type="radio" checked={mode === "append"} onChange={() => setMode("append")} /> Anhängen
+                <input type="radio" checked={mode === "append"} onChange={() => setMode("append")} /> {uiText("Anhängen")}
               </label>
               <label className="flex items-center gap-2">
-                <input type="radio" checked={mode === "replace"} onChange={() => setMode("replace")} /> Vorhandene ersetzen
+                <input type="radio" checked={mode === "replace"} onChange={() => setMode("replace")} /> {uiText("Vorhandene ersetzen")}
               </label>
             </fieldset>
           )}
@@ -120,21 +121,21 @@ export function ListImportDialog({ title, existing, onImport, onClose }: { title
           {items.length > 0 && (
             <div>
               <p className="label" role="status">
-                Vorschau: {fresh.length} {fresh.length === 1 ? "Eintrag" : "Einträge"}
-                {mode === "append" && items.length > fresh.length ? ` (${items.length - fresh.length} schon vorhanden)` : ""}
+                {uiText("Vorschau:")} {fresh.length} {fresh.length === 1 ? uiText("Eintrag") : uiText("Einträge")}
+                {mode === "append" && items.length > fresh.length ? (" " + uiText("({0} schon vorhanden)", items.length - fresh.length)) : ""}
               </p>
               <ol className="max-h-40 list-decimal overflow-auto rounded-md bg-desk py-2 pl-8 pr-3 text-[13px]">
                 {fresh.slice(0, 100).map((i) => (
                   <li key={i}>{i}</li>
                 ))}
-                {fresh.length > 100 && <li className="list-none text-mute">… und {fresh.length - 100} weitere</li>}
+                {fresh.length > 100 && <li className="list-none text-mute">{uiText("… und")} {fresh.length - 100} {uiText("weitere")}</li>}
               </ol>
             </div>
           )}
         </div>
         <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
           <button className="btn-ghost h-9" onClick={onClose}>
-            Abbrechen
+            {uiText("Abbrechen")}
           </button>
           <button
             className="btn-primary h-9"
@@ -144,7 +145,7 @@ export function ListImportDialog({ title, existing, onImport, onClose }: { title
               onClose();
             }}
           >
-            {fresh.length ? `${fresh.length} übernehmen` : "Übernehmen"}
+            {fresh.length ? uiText("{0} übernehmen", fresh.length) : uiText("Übernehmen")}
           </button>
         </div>
       </div>

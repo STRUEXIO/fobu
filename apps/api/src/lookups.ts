@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -56,9 +57,9 @@ export function parseCsv(text: string): { columns: string[]; rows: string[][] } 
   }
   if (cell !== "" || row.length) (row.push(cell), records.push(row));
   const nonEmpty = records.filter((r) => r.some((c) => c.trim() !== ""));
-  if (!nonEmpty.length) throw new HttpError(400, "Die Datei enthält keine Daten.");
+  if (!nonEmpty.length) throw new HttpError(400, uiText("Die Datei enthält keine Daten."));
   const header = nonEmpty[0]!.map((h) => h.trim());
-  if (header.length > MAX_COLUMNS) throw new HttpError(400, `Höchstens ${MAX_COLUMNS} Spalten.`);
+  if (header.length > MAX_COLUMNS) throw new HttpError(400, uiText("Höchstens {0} Spalten.", MAX_COLUMNS));
   const seen = new Set<string>();
   const columns = header.map((h, i) => {
     let name = (h || `Spalte ${i + 1}`).slice(0, 80);
@@ -67,7 +68,7 @@ export function parseCsv(text: string): { columns: string[]; rows: string[][] } 
     return name;
   });
   const rows = nonEmpty.slice(1).map((r) => columns.map((_, i) => (r[i] ?? "").trim().slice(0, 500)));
-  if (rows.length > MAX_ROWS) throw new HttpError(400, `Höchstens ${MAX_ROWS.toLocaleString("de-DE")} Zeilen.`);
+  if (rows.length > MAX_ROWS) throw new HttpError(400, uiText("Höchstens {0} Zeilen.", MAX_ROWS.toLocaleString("de-DE")));
   return { columns, rows };
 }
 
@@ -80,7 +81,7 @@ async function loadSource(db: Db, workspaceId: string, id: string): Promise<Sour
 export function optionsFor(src: Source, cfg: { valueColumn: string; labelColumn?: string | undefined; filterColumn?: string | undefined; fill?: Array<{ column: string; fieldId: string }> }, parent?: string | null) {
   const col = (name: string | undefined) => (name ? src.columns.indexOf(name) : -1);
   const vi = col(cfg.valueColumn);
-  if (vi < 0) throw new HttpError(400, `Spalte „${cfg.valueColumn}“ gibt es in der Datenquelle nicht (mehr).`);
+  if (vi < 0) throw new HttpError(400, uiText("Spalte „{0}“ gibt es in der Datenquelle nicht (mehr).", cfg.valueColumn));
   const li = col(cfg.labelColumn) >= 0 ? col(cfg.labelColumn) : vi;
   const fi = col(cfg.filterColumn);
   const fills = (cfg.fill ?? []).map((m) => [m.fieldId, col(m.column)] as const).filter(([, i]) => i >= 0);
@@ -118,7 +119,7 @@ export async function checkLookups(db: Db, workspaceId: string, def: FormDefinit
       const parent = f.source.filterFieldId ? toText(answers[f.source.filterFieldId] ?? "") : null;
       return vi >= 0 && src.rows.some((r) => r[vi] === value && (fi < 0 || r[fi] === parent));
     })();
-    if (!ok) errors[f.id] = [{ code: "invalid_option", message: "Bitte wähle einen Eintrag aus der Liste." }];
+    if (!ok) errors[f.id] = [{ code: "invalid_option", message: uiText("Bitte wähle einen Eintrag aus der Liste.") }];
   }
   return errors;
 }
@@ -138,7 +139,7 @@ export function registerDataSourceRoutes(admin: Hono<Env>, d: Deps) {
 
   const sourceFor = async (c: Context<Env>) => {
     const [s] = await db.select().from(schema.dataSources).where(and(eq(schema.dataSources.id, c.req.param("id")!), eq(schema.dataSources.workspaceId, c.get("user").workspaceId)));
-    if (!s) throw new HttpError(404, "Datenquelle nicht gefunden");
+    if (!s) throw new HttpError(404, uiText("Datenquelle nicht gefunden"));
     return s;
   };
 
@@ -155,10 +156,10 @@ export function registerDataSourceRoutes(admin: Hono<Env>, d: Deps) {
 
   admin.post("/data-sources", async (c) => {
     const user = c.get("user");
-    if (user.cap && user.cap !== "manage" && user.cap !== "edit") throw new HttpError(403, "Keine Berechtigung");
+    if (user.cap && user.cap !== "manage" && user.cap !== "edit") throw new HttpError(403, uiText("Keine Berechtigung"));
     const body = Body.safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
-    if (!body.data.name || !body.data.csv) throw new HttpError(400, "Name und Daten nötig.");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
+    if (!body.data.name || !body.data.csv) throw new HttpError(400, uiText("Name und Daten nötig."));
     const { columns, rows } = parseCsv(body.data.csv);
     const row = { id: newId(), workspaceId: user.workspaceId, name: body.data.name, columns, rows, createdBy: user.id };
     await db.insert(schema.dataSources).values(row);
@@ -170,9 +171,9 @@ export function registerDataSourceRoutes(admin: Hono<Env>, d: Deps) {
   admin.put("/data-sources/:id", async (c) => {
     const user = c.get("user");
     const s = await sourceFor(c);
-    if (!mayChange(user, s.createdBy)) throw new HttpError(403, "Nur wer die Datenquelle angelegt hat oder Admins dürfen sie ändern.");
+    if (!mayChange(user, s.createdBy)) throw new HttpError(403, uiText("Nur wer die Datenquelle angelegt hat oder Admins dürfen sie ändern."));
     const body = Body.safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     const data = body.data.csv ? parseCsv(body.data.csv) : null;
     const missing = data ? (s.columns as string[]).filter((col) => !data.columns.includes(col)) : [];
     await db
@@ -186,7 +187,7 @@ export function registerDataSourceRoutes(admin: Hono<Env>, d: Deps) {
   admin.delete("/data-sources/:id", async (c) => {
     const user = c.get("user");
     const s = await sourceFor(c);
-    if (!mayChange(user, s.createdBy)) throw new HttpError(403, "Keine Berechtigung");
+    if (!mayChange(user, s.createdBy)) throw new HttpError(403, uiText("Keine Berechtigung"));
     await db.delete(schema.dataSources).where(eq(schema.dataSources.id, s.id));
     await audit(c, "data_source.delete", { type: "data_source", id: s.id, label: s.name });
     return c.json({ ok: true });
@@ -210,14 +211,14 @@ export function registerDataSourceRoutes(admin: Hono<Env>, d: Deps) {
 export function registerLookupPublicRoutes(pub: Hono<Env>, d: { db: Db; rateLimited: MiddlewareHandler<Env>; mayAccess: (form: { id: string; accessPasswordHash: string | null }, token: string | undefined) => boolean }) {
   pub.get("/versions/:id/lookup/:fieldId", d.rateLimited, async (c) => {
     const { form, def } = await loadVersion(d.db, c.req.param("id"), { allowTest: false });
-    if (form.status === "draft") throw new HttpError(404, "Formular nicht gefunden");
+    if (form.status === "draft") throw new HttpError(404, uiText("Formular nicht gefunden"));
     // Passwortgeschützte Formulare: Optionen nur mit gültigem Zugang.
-    if (!d.mayAccess(form, c.req.header("x-fobu-access"))) throw new HttpError(401, "Für dieses Formular ist ein Passwort nötig.");
+    if (!d.mayAccess(form, c.req.header("x-fobu-access"))) throw new HttpError(401, uiText("Für dieses Formular ist ein Passwort nötig."));
     const f = indexForm(def).fieldById.get(c.req.param("fieldId"));
-    if (!f || f.type !== "lookup") throw new HttpError(404, "Feld nicht gefunden");
+    if (!f || f.type !== "lookup") throw new HttpError(404, uiText("Feld nicht gefunden"));
     const field = f as LookupField;
     const src = await loadSource(d.db, form.workspaceId, field.source.sourceId);
-    if (!src) throw new HttpError(404, "Datenquelle nicht verfügbar");
+    if (!src) throw new HttpError(404, uiText("Datenquelle nicht verfügbar"));
     c.header("Cache-Control", "no-store");
     return c.json(optionsFor(src, { ...field.source, fill: field.fill }, c.req.query("parent") ?? null));
   });

@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/standaloneLanguage";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Theme } from "@fobu/schema";
 import { plain } from "../lib/markdown";
@@ -22,14 +23,14 @@ export function QueryView() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   useEffect(() => {
-    document.title = "Rückfrage";
-    if (!token) return setError("Dieser Link ist ungültig.");
+    document.title = uiText("Rückfrage");
+    if (!token) return setError(uiText("Dieser Link ist ungültig."));
     fetch(`/api/v1/public/approval-query/${encodeURIComponent(token)}`)
-      .then(async (r) => (r.ok ? setData((await r.json()) as Query) : setError(((await r.json().catch(() => ({}))) as { message?: string }).message ?? "Dieser Link ist ungültig.")))
-      .catch(() => setError("Laden fehlgeschlagen. Bitte später erneut versuchen."));
+      .then(async (r) => (r.ok ? setData((await r.json()) as Query) : setError(((await r.json().catch(() => ({}))) as { message?: string }).message ?? uiText("Dieser Link ist ungültig."))))
+      .catch(() => setError(uiText("Laden fehlgeschlagen. Bitte später erneut versuchen.")));
   }, []);
   const vars = useMemo(() => (data?.theme ? themeToCssVars(data.theme) : {}), [data]);
-  const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(uiRegion(), { dateStyle: "long", timeStyle: "short" });
 
   const send = async (e: Event) => {
     e.preventDefault();
@@ -38,7 +39,7 @@ export function QueryView() {
     const r = await fetch(`/api/v1/public/approval-query/${encodeURIComponent(token)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reply }) }).catch(() => null);
     setBusy(false);
     if (r?.ok) setDone(true);
-    else setError(((await r?.json().catch(() => ({}))) as { message?: string } | undefined)?.message ?? "Senden fehlgeschlagen. Bitte erneut versuchen.");
+    else setError(((await r?.json().catch(() => ({}))) as { message?: string } | undefined)?.message ?? uiText("Senden fehlgeschlagen. Bitte erneut versuchen."));
   };
 
   return (
@@ -51,14 +52,14 @@ export function QueryView() {
         )}
         {data && done && (
           <div class="fb-ending">
-            <h1 class="fb-ending-title">Danke, deine Antwort ist angekommen.</h1>
-            <p>Die Freigabe geht jetzt weiter.</p>
+            <h1 class="fb-ending-title">{uiText("Danke, deine Antwort ist angekommen.")}</h1>
+            <p>{uiText("Die Freigabe geht jetzt weiter.")}</p>
           </div>
         )}
         {data && !done && (
           <>
             <header class="fb-header">
-              <h1 class="fb-title">Rückfrage</h1>
+              <h1 class="fb-title">{uiText("Rückfrage")}</h1>
               <p class="fb-page-desc">
                 {plain(data.title)} · {fmt.format(new Date(data.askedAt))}
               </p>
@@ -69,7 +70,7 @@ export function QueryView() {
               </blockquote>
               <div class="fb-field">
                 <label class="fb-label" for="fb-query-reply">
-                  Deine Antwort
+                  {uiText("Deine Antwort")}
                 </label>
                 <textarea id="fb-query-reply" class="fb-input fb-textarea" rows={5} value={reply} onInput={(e) => setReply((e.target as HTMLTextAreaElement).value)} required />
               </div>
@@ -80,7 +81,7 @@ export function QueryView() {
               )}
               <div class="fb-nav">
                 <button type="submit" class="fb-btn fb-btn--primary" disabled={busy || !reply.trim()}>
-                  Antwort senden
+                  {uiText("Antwort senden")}
                 </button>
               </div>
             </form>

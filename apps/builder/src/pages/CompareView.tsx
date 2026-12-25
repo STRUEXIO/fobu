@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import type { FieldSummary, FormSummary } from "@fobu/engine";
 import { de } from "../components/Charts";
 
@@ -19,7 +20,7 @@ function Legend({ groups }: { groups: CompareGroup[] }) {
         <li key={g.key} className="flex items-center gap-1.5">
           <span className="size-3 rounded-sm" style={{ background: COLORS[i] }} aria-hidden="true" />
           <span className="font-semibold">{g.label}</span>
-          <span className="tabular-nums text-mute">n = {g.summary.total}</span>
+          <span className="tabular-nums text-mute">{uiText("n =")} {g.summary.total}</span>
         </li>
       ))}
     </ul>
@@ -86,7 +87,7 @@ function CompareCard({ index, groups }: { index: number; groups: CompareGroup[] 
             <thead>
               <tr className="text-xs text-mute">
                 <th scope="col" className="pb-2 text-left font-semibold">
-                  Antwort
+                  {uiText("Antwort")}
                 </th>
                 {groups.map((g, i) => (
                   <th key={g.key} scope="col" className="pb-2 pl-3 text-right font-semibold text-ink-soft">
@@ -133,7 +134,7 @@ function CompareCard({ index, groups }: { index: number; groups: CompareGroup[] 
             <thead>
               <tr className="text-xs text-mute">
                 <th scope="col" className="pb-2 text-left font-semibold">
-                  Ø je Zeile
+                  {uiText("Ø je Zeile")}
                 </th>
                 {groups.map((g, i) => (
                   <th key={g.key} scope="col" className="pb-2 pl-3 text-right font-semibold text-ink-soft">
@@ -163,7 +164,7 @@ function CompareCard({ index, groups }: { index: number; groups: CompareGroup[] 
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-mute">Ø = mittlere Spaltenposition (1 = „{m.columns[0]?.label}“, {m.columns.length} = „{m.columns.at(-1)?.label}“)</p>
+          <p className="mt-2 text-xs text-mute">{uiText("Ø = mittlere Spaltenposition (1 = „{0}“, {1} = „{2}“)", m.columns[0]?.label ?? "", m.columns.length, m.columns.at(-1)?.label ?? "")}</p>
         </div>,
         true,
       );
@@ -179,7 +180,7 @@ function CompareCard({ index, groups }: { index: number; groups: CompareGroup[] 
                   <span className="size-2.5 rounded-sm" style={{ background: COLORS[i] }} aria-hidden="true" />
                   {g.label}
                 </span>
-                <span>{top && top.meanPosition !== null ? `Platz 1: ${top.label} (Ø ${de(top.meanPosition)})` : "–"}</span>
+                <span>{top && top.meanPosition !== null ? uiText("Platz 1: {0} (Ø {1})", top.label, de(top.meanPosition)) : "–"}</span>
               </li>
             );
           })}
@@ -195,11 +196,11 @@ export function CompareView({ groups, truncated }: { groups: CompareGroup[]; tru
   return (
     <div className="space-y-4">
       <section className="rounded-[var(--radius-card)] bg-paper p-5 shadow-[var(--shadow-paper)]">
-        <h2 className="mb-3 font-semibold">Gruppen</h2>
+        <h2 className="mb-3 font-semibold">{uiText("Gruppen")}</h2>
         <Legend groups={groups} />
-        {truncated && <p className="mt-2 text-xs text-mute">Es werden die 6 größten Gruppen gezeigt.</p>}
+        {truncated && <p className="mt-2 text-xs text-mute">{uiText("Es werden die 6 größten Gruppen gezeigt.")}</p>}
         {groups.some((g) => g.summary.total > 0 && g.summary.total < 5) && (
-          <p className="mt-2 text-xs text-warn">Kleine Gruppen (unter 5 Antworten) sind wenig aussagekräftig.</p>
+          <p className="mt-2 text-xs text-warn">{uiText("Kleine Gruppen (unter 5 Antworten) sind wenig aussagekräftig.")}</p>
         )}
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -207,7 +208,7 @@ export function CompareView({ groups, truncated }: { groups: CompareGroup[]; tru
           <CompareCard key={f.fieldId} index={i} groups={groups} />
         ))}
       </div>
-      <p className="text-xs text-mute">Freitexte, Datumsangaben und Dateien werden im Vergleich nicht gezeigt – dafür den Segment-Filter nutzen.</p>
+      <p className="text-xs text-mute">{uiText("Freitexte, Datumsangaben und Dateien werden im Vergleich nicht gezeigt – dafür den Segment-Filter nutzen.")}</p>
     </div>
   );
 }

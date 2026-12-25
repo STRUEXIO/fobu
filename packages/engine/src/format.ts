@@ -1,3 +1,5 @@
+import { engineRegion } from "./uiLanguage";
+import { uiText } from "./uiLanguage";
 import { amountValue, formatOrder } from "./money";
 import { formatSepa } from "./sepa";
 import { formatMoney } from "./money-format";
@@ -6,10 +8,10 @@ import { formatPollOption, POLL_VOTE_LABEL, pollVotes } from "./poll";
 import { type Field, type FileRef, OTHER_CHOICE_ID } from "@fobu/schema";
 import { isEmptyValue, toText } from "./expression";
 
-const numberFmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 10 });
+const numberFmt = () => new Intl.NumberFormat(engineRegion(), { maximumFractionDigits: 10 });
 
 function choiceLabel(field: Field, id: string, other?: string): string {
-  if (id === OTHER_CHOICE_ID) return other ?? "Sonstiges";
+  if (id === OTHER_CHOICE_ID) return other ?? uiText("Sonstiges");
   if ("choices" in field) return field.choices.find((c) => c.id === id)?.label ?? id;
   return id;
 }
@@ -25,28 +27,28 @@ export function formatAnswer(field: Field, value: unknown, other?: string): stri
     case "ranking":
       return (value as string[]).map((id) => choiceLabel(field, id, other)).join(", ");
     case "yes_no":
-      return value ? "Ja" : "Nein";
+      return value ? uiText("Ja") : uiText("Nein");
     case "consent":
-      return value ? "Zugestimmt" : "Nicht zugestimmt";
+      return value ? uiText("Zugestimmt") : uiText("Nicht zugestimmt");
     case "number":
     case "rating":
     case "nps":
     case "scale":
     case "slider": {
-      const n = typeof value === "number" ? numberFmt.format(value) : toText(value);
+      const n = typeof value === "number" ? numberFmt().format(value) : toText(value);
       const unit = "unit" in field && field.unit ? ` ${field.unit}` : "";
       return n + unit;
     }
     case "date": {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toText(value));
-      return m ? `${m[3]}.${m[2]}.${m[1]}` : toText(value);
+      return m ? [m[3], m[2], m[1]].join(engineRegion() === "en-GB" ? "/" : ".") : toText(value);
     }
     case "datetime": {
       const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(toText(value));
-      return m ? `${m[3]}.${m[2]}.${m[1]}, ${m[4]} Uhr` : toText(value);
+      return m ? uiText("{0}.{1}.{2}, {3} Uhr", m[3], m[2], m[1], m[4]) : toText(value);
     }
     case "time":
-      return `${toText(value)} Uhr`;
+      return uiText("{0} Uhr", toText(value));
     case "matrix": {
       const rows = value as Record<string, string | string[]>;
       return field.rows

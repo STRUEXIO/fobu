@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { GroupEditor } from "./GroupEditor";
@@ -21,7 +22,7 @@ import { InsertPlaceholderButton, PlaceholderPreview } from "./placeholders";
 /** Fokus-Wunsch nach dem Einfügen: der neue Block holt sich den Fokus selbst. */
 export const pendingFocus = { id: null as string | null };
 
-const PLURAL: Record<string, string> = { Option: "Optionen", Zeile: "Zeilen", Spalte: "Spalten" };
+const PLURAL: Record<string, string> = { get Option() { return uiText("Optionen"); }, get Zeile() { return uiText("Zeilen"); }, get Spalte() { return uiText("Spalten"); } };
 const moveItem = <T,>(list: T[], from: number, to: number) => {
   const next = [...list];
   next.splice(to, 0, ...next.splice(from, 1));
@@ -70,8 +71,8 @@ function ChoiceRow({
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
-          aria-label={`${name} verschieben (Leertaste, dann Pfeiltasten)`}
-          title="Ziehen zum Sortieren"
+          aria-label={uiText("{0} verschieben (Leertaste, dann Pfeiltasten)", name)}
+          title={uiText("Ziehen zum Sortieren")}
           className="-ml-1 grid h-8 w-5 shrink-0 cursor-grab touch-none place-items-center rounded text-mute/50 hover:text-ink focus-visible:text-ink active:cursor-grabbing"
         >
           <GripVertical size={14} />
@@ -93,13 +94,13 @@ function ChoiceRow({
       />
       {count > 1 && (
         <span className="flex shrink-0 items-center">
-          <button type="button" className="icon-btn size-7 text-mute/50 opacity-0 group-hover/opt:opacity-100 focus-visible:opacity-100 disabled:hidden" aria-label={`${name} nach oben`} disabled={i === 0} onClick={() => onMove(i - 1)}>
+          <button type="button" className="icon-btn size-7 text-mute/50 opacity-0 group-hover/opt:opacity-100 focus-visible:opacity-100 disabled:hidden" aria-label={uiText("{0} nach oben", name)} disabled={i === 0} onClick={() => onMove(i - 1)}>
             <ArrowUp size={14} />
           </button>
-          <button type="button" className="icon-btn size-7 text-mute/50 opacity-0 group-hover/opt:opacity-100 focus-visible:opacity-100 disabled:hidden" aria-label={`${name} nach unten`} disabled={i === count - 1} onClick={() => onMove(i + 1)}>
+          <button type="button" className="icon-btn size-7 text-mute/50 opacity-0 group-hover/opt:opacity-100 focus-visible:opacity-100 disabled:hidden" aria-label={uiText("{0} nach unten", name)} disabled={i === count - 1} onClick={() => onMove(i + 1)}>
             <ArrowDown size={14} />
           </button>
-          <button type="button" className="icon-btn size-7 text-mute/60 hover:bg-danger-tint hover:text-danger" title="Entfernen" aria-label={`${name} entfernen`} onClick={onRemove}>
+          <button type="button" className="icon-btn size-7 text-mute/60 hover:bg-danger-tint hover:text-danger" title={uiText("Entfernen")} aria-label={uiText("{0} entfernen", name)} onClick={onRemove}>
             <X size={14} />
           </button>
         </span>
@@ -124,7 +125,7 @@ export function ChoiceList({ field, list, onChange, placeholder }: { field: Fiel
     if (keep) next.splice(i + 1, 0, ...created);
     else next.splice(i, 1, { ...next[i]!, label: items[0]! }, ...created.slice(1));
     focusIndex.current = (keep ? i + 1 : i) + items.length - 1;
-    setStatus(`${items.length} ${many} eingefügt.`);
+    setStatus(uiText("{0} {1} eingefügt.", items.length, many));
     onChange(next);
   };
   useEffect(() => {
@@ -139,7 +140,7 @@ export function ChoiceList({ field, list, onChange, placeholder }: { field: Fiel
   const move = (from: number, to: number, keepFocus = false) => {
     if (to < 0 || to >= list.length || from === to) return;
     if (keepFocus) focusIndex.current = to;
-    setStatus(`${label(list[from]!, from)} ist jetzt an Position ${to + 1} von ${list.length}.`);
+    setStatus(uiText("{0} ist jetzt an Position {1} von {2}.", label(list[from]!, from), to + 1, list.length));
     onChange(moveItem(list, from, to));
   };
   const onDragEnd = (e: DragEndEvent) => {
@@ -158,12 +159,12 @@ export function ChoiceList({ field, list, onChange, placeholder }: { field: Fiel
         collisionDetection={closestCenter}
         onDragEnd={onDragEnd}
         accessibility={{
-          screenReaderInstructions: { draggable: "Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben, Leertaste zum Ablegen, Escape zum Abbrechen." },
+          screenReaderInstructions: { draggable: uiText("Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben, Leertaste zum Ablegen, Escape zum Abbrechen.") },
           announcements: {
-            onDragStart: () => "Aufgenommen.",
-            onDragOver: ({ over }) => (over ? `Position ${list.findIndex((c) => c.id === over.id) + 1} von ${list.length}.` : ""),
-            onDragEnd: ({ over }) => (over ? `Abgelegt an Position ${list.findIndex((c) => c.id === over.id) + 1}.` : "Abgelegt."),
-            onDragCancel: () => "Abgebrochen.",
+            onDragStart: () => uiText("Aufgenommen."),
+            onDragOver: ({ over }) => (over ? uiText("Position {0} von {1}.", list.findIndex((c) => c.id === over.id) + 1, list.length) : ""),
+            onDragEnd: ({ over }) => (over ? uiText("Abgelegt an Position {0}.", list.findIndex((c) => c.id === over.id) + 1) : uiText("Abgelegt.")),
+            onDragCancel: () => uiText("Abgebrochen."),
           },
         }}
       >
@@ -190,7 +191,7 @@ export function ChoiceList({ field, list, onChange, placeholder }: { field: Fiel
                 }}
                 onMove={(to) => move(i, to)}
                 onRemove={() => {
-                  setStatus(`${label(c, i)} entfernt – mit Rückgängig (Strg/⌘+Z) zurückholen.`);
+                  setStatus(uiText("{0} entfernt – mit Rückgängig (Strg/⌘+Z) zurückholen.", label(c, i)));
                   focusIndex.current = Math.min(i, list.length - 2);
                   onChange(list.filter((_, j) => j !== i));
                 }}
@@ -226,35 +227,35 @@ export function ChoiceList({ field, list, onChange, placeholder }: { field: Fiel
             onChange([...list, { id: shortId(8), label: "" }]);
           }}
         >
-          <Plus size={14} /> {placeholder} hinzufügen
+          <Plus size={14} /> {placeholder} {uiText("hinzufügen")}
         </button>
         {sortable && !sorted && (
           <button
             type="button"
             className="flex h-8 items-center gap-1.5 text-sm text-mute hover:text-fobu"
             onClick={() => {
-              setStatus(`${PLURAL[placeholder] ?? placeholder} alphabetisch sortiert.`);
+              setStatus(uiText("{0} alphabetisch sortiert.", PLURAL[placeholder] ?? placeholder));
               onChange([...list].sort((a, b) => a.label.localeCompare(b.label, "de", { numeric: true })));
             }}
           >
-            <ArrowDownAZ size={14} /> A–Z sortieren
+            <ArrowDownAZ size={14} /> {uiText("A–Z sortieren")}
           </button>
         )}
         <button type="button" className="flex h-8 items-center gap-1.5 text-sm text-mute hover:text-fobu" onClick={() => setImporting(true)}>
-          <ClipboardList size={14} /> Liste einfügen
+          <ClipboardList size={14} /> {uiText("Liste einfügen")}
         </button>
         {(list.length > 1 || list.some((c) => c.label.trim())) && (
           <button
             type="button"
             className="flex h-8 items-center gap-1.5 text-sm text-mute hover:text-danger"
             onClick={() => {
-              if (list.length > 3 && !window.confirm(`Alle ${list.length} ${many} löschen? Mit Rückgängig (Strg/⌘+Z) lässt sich das zurückholen.`)) return;
-              setStatus(`Alle ${many} gelöscht – mit Rückgängig (Strg/⌘+Z) zurückholen.`);
+              if (list.length > 3 && !window.confirm(uiText("Alle {0} {1} löschen? Mit Rückgängig (Strg/⌘+Z) lässt sich das zurückholen.", list.length, many))) return;
+              setStatus(uiText("Alle {0} gelöscht – mit Rückgängig (Strg/⌘+Z) zurückholen.", many));
               focusIndex.current = 0;
               onChange([fresh("")]);
             }}
           >
-            <Eraser size={14} /> Alle löschen
+            <Eraser size={14} /> {uiText("Alle löschen")}
           </button>
         )}
       </div>
@@ -268,7 +269,7 @@ export function ChoiceList({ field, list, onChange, placeholder }: { field: Fiel
             // Gleich benannte Einträge behalten ihre ID und Einstellungen (Plätze, Punkte …) – Antworten bleiben zuordenbar.
             const byLabel = new Map(list.map((c) => [c.label.trim().toLocaleLowerCase("de"), c]));
             const added = items.map((l) => (mode === "replace" ? byLabel.get(l.toLocaleLowerCase("de")) : undefined) ?? fresh(l));
-            setStatus(`${items.length} ${many} ${mode === "replace" ? "übernommen" : "angehängt"}.`);
+            setStatus(`${items.length} ${many} ${mode === "replace" ? uiText("übernommen") : uiText("angehängt")}.`);
             onChange([...base, ...added]);
           }}
         />
@@ -287,7 +288,7 @@ function FieldPreview({ field }: { field: Field }) {
       return (
         <>
           <div className={box}>{field.placeholder || catalogFor(field.type).label}</div>
-          {field.verify && <p className="mt-1 text-xs text-mute">Wird per Code bestätigt</p>}
+          {field.verify && <p className="mt-1 text-xs text-mute">{uiText("Wird per Code bestätigt")}</p>}
         </>
       );
     case "short_text":
@@ -296,15 +297,15 @@ function FieldPreview({ field }: { field: Field }) {
     case "number":
       return <div className={box}>{"placeholder" in field && field.placeholder ? field.placeholder : catalogFor(field.type).label}</div>;
     case "long_text":
-      return <div className={`${box} h-16 items-start pt-2`}>Längere Antwort</div>;
+      return <div className={`${box} h-16 items-start pt-2`}>{uiText("Längere Antwort")}</div>;
     case "date":
     case "time":
     case "datetime":
-      return <div className={`${box} max-w-56`}>{field.type === "time" ? "--:--" : "TT.MM.JJJJ"}</div>;
+      return <div className={`${box} max-w-56`}>{field.type === "time" ? "--:--" : uiText("TT.MM.JJJJ")}</div>;
     case "yes_no":
       return (
         <div className="mt-2 flex gap-2">
-          {["Ja", "Nein"].map((x) => (
+          {[uiText("Ja"), uiText("Nein")].map((x) => (
             <span key={x} className="rounded-md border border-line px-4 py-1.5 text-sm text-mute">
               {x}
             </span>
@@ -330,29 +331,29 @@ function FieldPreview({ field }: { field: Field }) {
     case "slider":
       return <div className="mt-4 h-1.5 rounded-full bg-line" />;
     case "file_upload":
-      return <div className={`${box} justify-center`}>Datei auswählen oder hierher ziehen</div>;
+      return <div className={`${box} justify-center`}>{uiText("Datei auswählen oder hierher ziehen")}</div>;
     case "signature":
-      return <div className={`${box} h-20 items-end pb-2`}>Unterschrift</div>;
+      return <div className={`${box} h-20 items-end pb-2`}>{uiText("Unterschrift")}</div>;
     case "address":
       return (
         <div className="mt-2 grid max-w-md gap-1.5">
-          <div className={`${box} mt-0`}>Straße und Hausnummer</div>
-          {field.line2 && <div className={`${box} mt-0`}>Adresszusatz</div>}
+          <div className={`${box} mt-0`}>{uiText("Straße und Hausnummer")}</div>
+          {field.line2 && <div className={`${box} mt-0`}>{uiText("Adresszusatz")}</div>}
           <div className="grid grid-cols-[6rem_1fr] gap-1.5">
-            <div className={`${box} mt-0`}>PLZ</div>
-            <div className={`${box} mt-0`}>Ort</div>
+            <div className={`${box} mt-0`}>{uiText("PLZ")}</div>
+            <div className={`${box} mt-0`}>{uiText("Ort")}</div>
           </div>
-          {field.country !== "hidden" && <div className={`${box} mt-0`}>Land ▾</div>}
+          {field.country !== "hidden" && <div className={`${box} mt-0`}>{uiText("Land ▾")}</div>}
         </div>
       );
     case "sepa":
       return (
         <div className="mt-2 grid max-w-md gap-1.5">
-          <div className={`${box} mt-0`}>Kontoinhaber/in</div>
+          <div className={`${box} mt-0`}>{uiText("Kontoinhaber/in")}</div>
           <div className={`${box} mt-0`}>IBAN</div>
           <p className="rounded-md bg-desk/60 px-3 py-2 text-xs text-mute">
-            Ich ermächtige {field.creditorName || "…"}, Zahlungen von meinem Konto mittels Lastschrift einzuziehen …
-            <br />☐ Ich erteile das SEPA-Lastschriftmandat.
+            {uiText("Ich ermächtige")} {field.creditorName || "…"}{uiText(", Zahlungen von meinem Konto mittels Lastschrift einzuziehen …")}
+            <br />{uiText("☐ Ich erteile das SEPA-Lastschriftmandat.")}
           </p>
         </div>
       );
@@ -361,22 +362,22 @@ function FieldPreview({ field }: { field: Field }) {
         <div className="mt-2 flex flex-wrap gap-1.5">
           {field.presets.map((p) => (
             <span key={p} className="rounded-md border border-line px-3 py-1.5 text-sm font-semibold text-mute">
-              {p.toLocaleString("de-DE")} {field.currency === "EUR" ? "€" : field.currency}
+              {p.toLocaleString(uiRegion())} {field.currency === "EUR" ? "€" : field.currency}
             </span>
           ))}
-          {field.allowCustom && <span className="rounded-md border border-dashed border-line-strong px-3 py-1.5 text-sm text-mute">Anderer Betrag</span>}
+          {field.allowCustom && <span className="rounded-md border border-dashed border-line-strong px-3 py-1.5 text-sm text-mute">{uiText("Anderer Betrag")}</span>}
         </div>
       );
     case "date_range":
       return (
         <div className="mt-2 flex items-center gap-2">
-          <div className={`${box} mt-0 w-40`}>von TT.MM.JJJJ</div>
+          <div className={`${box} mt-0 w-40`}>{uiText("von TT.MM.JJJJ")}</div>
           <span className="text-mute">–</span>
-          <div className={`${box} mt-0 w-40`}>bis TT.MM.JJJJ</div>
+          <div className={`${box} mt-0 w-40`}>{uiText("bis TT.MM.JJJJ")}</div>
         </div>
       );
     case "lookup":
-      return <div className={`${box} max-w-sm justify-between`}>{field.source.sourceId ? `Auswahl aus „${field.source.valueColumn || "?"}“` : "Datenquelle wählen (rechts)"} ▾</div>;
+      return <div className={`${box} max-w-sm justify-between`}>{field.source.sourceId ? uiText("Auswahl aus „{0}“", field.source.valueColumn || "?") : uiText("Datenquelle wählen (rechts)")} ▾</div>;
     default:
       return null;
   }
@@ -426,7 +427,7 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
         ref={setActivatorNodeRef}
         type="button"
         className="absolute -left-7 top-3.5 grid size-6 cursor-grab place-items-center rounded text-mute opacity-40 hover:text-ink group-hover:opacity-100 focus:opacity-100 active:cursor-grabbing"
-        aria-label={`${entry.label} verschieben (Leertaste, dann Pfeiltasten)`}
+        aria-label={uiText("{0} verschieben (Leertaste, dann Pfeiltasten)", entry.label)}
         {...attributes}
         {...listeners}
       >
@@ -436,8 +437,8 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
         <button
           type="button"
           className="icon-btn size-7"
-          aria-label="Duplizieren"
-          title="Duplizieren (Strg+D)"
+          aria-label={uiText("Duplizieren")}
+          title={uiText("Duplizieren (Strg+D)")}
           onClick={(e) => {
             e.stopPropagation();
             let id: string | null = null;
@@ -452,8 +453,8 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
         <button
           type="button"
           className="icon-btn size-7 hover:text-danger"
-          aria-label="Löschen"
-          title="Löschen"
+          aria-label={uiText("Löschen")}
+          title={uiText("Löschen")}
           onClick={(e) => {
             e.stopPropagation();
             change((d) => ops.removeBlock(d, block.id));
@@ -467,10 +468,10 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
       <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-mute">
         <Icon size={13} aria-hidden="true" />
         <span>{entry.label}</span>
-        {fld?.required && <span className="text-danger">· Pflicht</span>}
+        {fld?.required && <span className="text-danger">{uiText("· Pflicht")}</span>}
         {block.visibleIf && (
           <span className="ml-1 inline-flex items-center gap-1 rounded bg-warn-tint px-1.5 py-px text-warn">
-            <Eye size={11} aria-hidden="true" /> bedingt
+            <Eye size={11} aria-hidden="true" /> {uiText("bedingt")}
           </span>
         )}
       </div>
@@ -481,8 +482,8 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
             <input
               ref={labelRef as React.RefObject<HTMLInputElement>}
               className="ghost-input pr-16 text-[17px] font-semibold leading-snug"
-              aria-label="Frage"
-              placeholder="Frage eingeben …"
+              aria-label={uiText("Frage")}
+              placeholder={uiText("Frage eingeben …")}
               value={fld.label}
               onChange={(e) => {
                 const label = e.target.value;
@@ -500,31 +501,31 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
           {(selected || fld.description) && (
             <input
               className="ghost-input mt-0.5 text-sm text-mute"
-              aria-label="Beschreibung"
-              placeholder="Beschreibung (optional)"
+              aria-label={uiText("Beschreibung")}
+              placeholder={uiText("Beschreibung (optional)")}
               value={fld.description ?? ""}
               onChange={(e) => set("description", e.target.value || undefined)}
             />
           )}
           {fld.type === "single_choice" && fld.layout === "slots" ? (
             <SlotSummary field={fld} />
-          ) : "choices" in fld && <ChoiceList field={fld} list={fld.choices} placeholder="Option" onChange={(next) => set("choices", next, `choices:${block.id}`)} />}
+          ) : "choices" in fld && <ChoiceList field={fld} list={fld.choices} placeholder={uiText("Option")} onChange={(next) => set("choices", next, `choices:${block.id}`)} />}
           {fld.type === "matrix" && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p className="mt-2 text-xs font-semibold text-mute">Zeilen</p>
-                <ChoiceList field={fld} list={fld.rows} placeholder="Zeile" onChange={(next) => set("rows", next, `rows:${block.id}`)} />
+                <p className="mt-2 text-xs font-semibold text-mute">{uiText("Zeilen")}</p>
+                <ChoiceList field={fld} list={fld.rows} placeholder={uiText("Zeile")} onChange={(next) => set("rows", next, `rows:${block.id}`)} />
               </div>
               <div>
-                <p className="mt-2 text-xs font-semibold text-mute">Spalten</p>
-                <ChoiceList field={fld} list={fld.columns} placeholder="Spalte" onChange={(next) => set("columns", next, `columns:${block.id}`)} />
+                <p className="mt-2 text-xs font-semibold text-mute">{uiText("Spalten")}</p>
+                <ChoiceList field={fld} list={fld.columns} placeholder={uiText("Spalte")} onChange={(next) => set("columns", next, `columns:${block.id}`)} />
               </div>
             </div>
           )}
           {fld.type === "consent" && (
             <textarea
               className="ghost-input mt-2 min-h-14 resize-y text-sm"
-              aria-label="Einwilligungstext"
+              aria-label={uiText("Einwilligungstext")}
               value={fld.consentText}
               onChange={(e) => set("consentText", e.target.value)}
             />
@@ -533,7 +534,7 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
           {fld.type === "order" && <OrderItemsEditor field={fld} onChange={(items) => set("items", items, `items:${block.id}`)} />}
           {fld.type === "poll" && <PollOptionsEditor field={fld} onChange={(options) => set("options", options, `options:${block.id}`)} />}
           {!("choices" in fld) && fld.type !== "matrix" && fld.type !== "consent" && fld.type !== "group" && fld.type !== "poll" && fld.type !== "order" && <FieldPreview field={fld} />}
-          {"allowOther" in fld && fld.allowOther && <p className="mt-1 pl-6 text-sm italic text-mute">+ Sonstiges (Freitext)</p>}
+          {"allowOther" in fld && fld.allowOther && <p className="mt-1 pl-6 text-sm italic text-mute">{uiText("+ Sonstiges (Freitext)")}</p>}
         </>
       )}
 
@@ -541,8 +542,8 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
         <input
           ref={labelRef as React.RefObject<HTMLInputElement>}
           className="ghost-input pr-16 text-xl font-bold"
-          aria-label="Überschrift"
-          placeholder="Überschrift"
+          aria-label={uiText("Überschrift")}
+          placeholder={uiText("Überschrift")}
           value={block.text}
           onChange={(e) => set("text", e.target.value)}
         />
@@ -551,8 +552,8 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
         <RichTextEditor
           editorRef={labelRef as React.RefObject<HTMLDivElement>}
           className={`pr-16 text-[15px] ${block.type === "banner" ? "rounded-md border-l-4 border-fobu bg-fobu-tint/50 px-3 py-2" : ""}`}
-          label={block.type === "banner" ? "Text des Hinweises" : "Text"}
-          placeholder="Text eingeben …"
+          label={block.type === "banner" ? uiText("Text des Hinweises") : uiText("Text")}
+          placeholder={uiText("Text eingeben …")}
           value={block.text}
           onChange={(v) => set("text", v)}
         />
@@ -576,8 +577,8 @@ export function BlockCard({ block, selected, pageIndex }: { block: Block; select
         <div className="mt-1 flex items-center gap-3 rounded-md border border-line bg-desk/50 px-3 py-2 text-sm">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded bg-fobu-tint text-[10px] font-bold text-fobu">{(block.fileName ?? block.url).split(".").pop()?.toUpperCase().slice(0, 4)}</span>
           <span className="min-w-0 flex-1">
-            <input className="ghost-input w-full font-semibold" aria-label="Titel des Dokuments" value={block.title} onChange={(e) => set("title", e.target.value)} />
-            <span className="block truncate text-xs text-mute">{block.fileName ?? "Datei im Seitenpanel wählen"}</span>
+            <input className="ghost-input w-full font-semibold" aria-label={uiText("Titel des Dokuments")} value={block.title} onChange={(e) => set("title", e.target.value)} />
+            <span className="block truncate text-xs text-mute">{block.fileName ?? uiText("Datei im Seitenpanel wählen")}</span>
           </span>
         </div>
       )}
@@ -591,16 +592,16 @@ const PLACEHOLDER = (u: string) => !u || u.startsWith("https://example.org/");
 function MediaPreview({ block, onPick }: { block: Extract<Block, { type: "image" | "video" }>; onPick: (a: Asset) => void }) {
   const [open, setOpen] = useState(false);
   const empty = PLACEHOLDER(block.url);
-  const label = block.type === "image" ? "Bild" : "Video";
+  const label = block.type === "image" ? uiText("Bild") : uiText("Video");
   const hint =
     block.type === "image"
-      ? [{ inline: "im Text", full: "ganze Breite", card: "als Karte" }[block.layout], block.click === "zoom" ? "groß anzeigen" : block.click === "link" ? "mit Link" : null]
-      : [block.display === "modal" ? "öffnet groß" : "im Formular", block.autoplay && block.display === "inline" ? "startet automatisch" : null, block.muted ? "stumm" : null, block.loop ? "Schleife" : null];
+      ? [{ inline: uiText("im Text"), full: uiText("ganze Breite"), card: uiText("als Karte") }[block.layout], block.click === "zoom" ? uiText("groß anzeigen") : block.click === "link" ? uiText("mit Link") : null]
+      : [block.display === "modal" ? uiText("öffnet groß") : uiText("im Formular"), block.autoplay && block.display === "inline" ? uiText("startet automatisch") : null, block.muted ? "stumm" : null, block.loop ? uiText("Schleife") : null];
   return (
     <div className="mt-1 pr-16">
       {empty ? (
         <button type="button" className="flex h-24 w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-sm text-mute hover:border-fobu hover:text-fobu" onClick={() => setOpen(true)}>
-          <Library size={16} /> {label} aus der Bibliothek wählen
+          <Library size={16} /> {label} {uiText("aus der Bibliothek wählen")}
         </button>
       ) : block.type === "image" ? (
         <figure className={block.layout === "card" ? "overflow-hidden rounded-md border border-line" : ""}>
@@ -608,12 +609,12 @@ function MediaPreview({ block, onPick }: { block: Extract<Block, { type: "image"
           {block.caption && <figcaption className="px-1 pt-1 text-xs text-mute">{block.caption}</figcaption>}
         </figure>
       ) : /\.(mp4|webm|ogg|ogv|mov|m4v)(\?|#|$)/i.test(block.url) ? (
-        <video src={block.url} poster={block.poster} muted preload="metadata" controls className="max-h-64 w-full rounded-md bg-black" aria-label={block.title || "Video"} />
+        <video src={block.url} poster={block.poster} muted preload="metadata" controls className="max-h-64 w-full rounded-md bg-black" aria-label={block.title || uiText("Video")} />
       ) : (
-        <p className="truncate rounded-md border border-line bg-desk/50 px-3 py-2 text-sm text-mute">Link: {block.url}</p>
+        <p className="truncate rounded-md border border-line bg-desk/50 px-3 py-2 text-sm text-mute">{uiText("Link:")} {block.url}</p>
       )}
-      {!empty && <p className="mt-1 text-xs text-mute">{hint.filter(Boolean).join(" · ")} – Einstellungen im Seitenpanel</p>}
-      {open && <AssetPicker kind={block.type === "image" ? "image" : "video"} title={`${label} wählen`} onPick={onPick} onClose={() => setOpen(false)} />}
+      {!empty && <p className="mt-1 text-xs text-mute">{hint.filter(Boolean).join(" · ")} {uiText("– Einstellungen im Seitenpanel")}</p>}
+      {open && <AssetPicker kind={block.type === "image" ? "image" : "video"} title={uiText("{0} wählen", label)} onPick={onPick} onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -625,10 +626,10 @@ function SlotSummary({ field }: { field: Extract<Field, { type: "single_choice" 
   const seats = field.choices.reduce((n, c) => n + (c.capacity ?? 0), 0);
   return (
     <div className="mt-2 rounded-md border border-dashed border-line-strong px-3 py-2 text-sm text-mute">
-      <strong className="text-ink">{field.choices.length} Zeitfenster</strong>
-      {days.length > 0 && ` an ${days.length} ${days.length === 1 ? "Tag" : "Tagen"} (${fmt(days[0]!)}${days.length > 1 ? `–${fmt(days.at(-1)!)}` : ""})`}
-      {field.choices.every((c) => c.capacity !== undefined) && field.choices.length > 0 && ` · ${seats} Plätze`}
-      <span className="block text-xs">Zeiten erzeugen und Plätze einstellen im Seitenpanel rechts.</span>
+      <strong className="text-ink">{field.choices.length} {uiText("Zeitfenster")}</strong>
+      {days.length > 0 && (" " + uiText("an {0} {1} ({2}{3})", days.length, days.length === 1 ? uiText("Tag") : uiText("Tagen"), fmt(days[0]!), days.length > 1 ? `–${fmt(days.at(-1)!)}` : ""))}
+      {field.choices.every((c) => c.capacity !== undefined) && field.choices.length > 0 && (" " + uiText("· {0} Plätze", seats))}
+      <span className="block text-xs">{uiText("Zeiten erzeugen und Plätze einstellen im Seitenpanel rechts.")}</span>
     </div>
   );
 }

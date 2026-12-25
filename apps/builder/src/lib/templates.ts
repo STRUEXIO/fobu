@@ -1,9 +1,12 @@
-import { TEMPLATE_CATEGORIES, TEMPLATES as ALL, type Example } from "@fobu/examples";
+import { bundledTemplates, type Example } from "@fobu/examples";
 import type { CardPreview } from "./api";
 
 export type Template = Example;
-export const TEMPLATES: Template[] = ALL;
-export const CATEGORIES = TEMPLATE_CATEGORIES;
+import { uiRegion } from "./editorLanguage";
+
+export function builtins() {
+  return bundledTemplates(uiRegion());
+}
 
 /** Kartenvorschau direkt aus der Vorlage berechnen (wie im Server). */
 export function templatePreview(t: Template): CardPreview {

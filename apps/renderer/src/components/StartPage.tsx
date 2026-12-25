@@ -1,3 +1,4 @@
+import { uiText } from "../lib/standaloneLanguage";
 import { useEffect, useState } from "preact/hooks";
 import { Markdown } from "../lib/markdown";
 
@@ -25,7 +26,7 @@ export function StartPage() {
       })
       .catch(() => setFailed(true));
   }, []);
-  if (failed) return <div class="fb-start"><p>Die Startseite ist gerade nicht erreichbar.</p></div>;
+  if (failed) return <div class="fb-start"><p>{uiText("Die Startseite ist gerade nicht erreichbar.")}</p></div>;
   if (!data) return <div class="fb-loading" aria-busy="true" />;
 
   return (
@@ -36,7 +37,7 @@ export function StartPage() {
           <span>{data.name}</span>
         </a>
         <a class="fb-start-login" href="/app/">
-          Anmelden
+          {uiText("Anmelden")}
         </a>
       </header>
       <div class="fb-start-main">
@@ -68,7 +69,7 @@ export function StartPage() {
                       <strong>{f.title}</strong>
                       {f.description && <span>{f.description}</span>}
                       <span class="fb-start-open" style={{ color: f.colors.primary ?? data.primaryColor }}>
-                        Öffnen →
+                        {uiText("Öffnen →")}
                       </span>
                     </span>
                   </a>
@@ -77,13 +78,13 @@ export function StartPage() {
             })}
           </ul>
         ) : (
-          <p class="fb-start-empty">Aktuell gibt es hier keine offenen Formulare.</p>
+          <p class="fb-start-empty">{uiText("Aktuell gibt es hier keine offenen Formulare.")}</p>
         )}
       </div>
       {(data.imprintUrl || data.privacyUrl) && (
         <footer class="fb-start-foot">
-          {data.imprintUrl && <a href={data.imprintUrl}>Impressum</a>}
-          {data.privacyUrl && <a href={data.privacyUrl}>Datenschutz</a>}
+          {data.imprintUrl && <a href={data.imprintUrl}>{uiText("Impressum")}</a>}
+          {data.privacyUrl && <a href={data.privacyUrl}>{uiText("Datenschutz")}</a>}
         </footer>
       )}
     </div>

@@ -133,6 +133,7 @@ apps/api/src/liveresults.ts
 apps/api/src/lookups.ts
 apps/api/src/mail.ts
 apps/api/src/main.ts
+apps/api/src/messages.en.ts
 apps/api/src/oidc.ts
 apps/api/src/payments.ts
 apps/api/src/pdf.ts
@@ -158,6 +159,7 @@ apps/api/src/services.ts
 apps/api/src/shares.ts
 apps/api/src/storage.ts
 apps/api/src/system.ts
+apps/api/src/uiLanguage.ts
 apps/api/src/update-existing.ts
 apps/api/src/webhooks.ts
 apps/api/src/workbench.ts
@@ -183,6 +185,7 @@ apps/api/test/import.test.ts
 apps/api/test/inbox.test.ts
 apps/api/test/integrations.test.ts
 apps/api/test/invites.test.ts
+apps/api/test/language.test.ts
 apps/api/test/library.test.ts
 apps/api/test/list.test.ts
 apps/api/test/live.test.ts
@@ -281,6 +284,8 @@ apps/builder/src/lib/appearance.ts
 apps/builder/src/lib/brandPalette.ts
 apps/builder/src/lib/branding.ts
 apps/builder/src/lib/catalog.ts
+apps/builder/src/lib/editorLanguage.tsx
+apps/builder/src/lib/editorMessages.ts
 apps/builder/src/lib/field-type.ts
 apps/builder/src/lib/ids.ts
 apps/builder/src/lib/library.ts
@@ -292,6 +297,7 @@ apps/builder/src/lib/templates.ts
 apps/builder/src/lib/upload.ts
 apps/builder/src/lib/useModal.ts
 apps/builder/src/main.tsx
+apps/builder/src/messages.en.ts
 apps/builder/src/pages/AcceptInvitePage.tsx
 apps/builder/src/pages/AccountPage.tsx
 apps/builder/src/pages/AdminPage.tsx
@@ -319,8 +325,10 @@ apps/builder/test/brand.test.ts
 apps/builder/test/charts.test.tsx
 apps/builder/test/checkin.test.tsx
 apps/builder/test/drawer.test.tsx
+apps/builder/test/editor-language.test.tsx
 apps/builder/test/editor.test.tsx
 apps/builder/test/field-type.test.ts
+apps/builder/test/gallery-language.test.ts
 apps/builder/test/library.test.ts
 apps/builder/test/richtext.test.ts
 apps/builder/test/setup.ts
@@ -394,9 +402,12 @@ apps/renderer/src/lib/i18n-en.ts
 apps/renderer/src/lib/i18n.ts
 apps/renderer/src/lib/markdown.tsx
 apps/renderer/src/lib/prefill.ts
+apps/renderer/src/lib/standaloneLanguage.ts
+apps/renderer/src/lib/standaloneRegion.ts
 apps/renderer/src/lib/theme.ts
 apps/renderer/src/lib/verify.ts
 apps/renderer/src/main.tsx
+apps/renderer/src/messages.en.ts
 apps/renderer/src/styles.css
 apps/renderer/test/a11y.test.tsx
 apps/renderer/test/classic.test.tsx
@@ -427,10 +438,18 @@ docs/guide/events.de.md
 docs/guide/events.md
 docs/guide/fields.de.md
 docs/guide/fields.md
+docs/guide/images/admin.png
+docs/guide/images/editor.png
+docs/guide/images/field.png
+docs/guide/images/form.png
+docs/guide/images/mobile.png
+docs/guide/images/responses.png
+docs/guide/images/templates.png
 docs/guide/install.de.md
 docs/guide/install.md
 docs/guide/integrations.de.md
 docs/guide/integrations.md
+docs/guide/languages.md
 docs/guide/operations.de.md
 docs/guide/operations.md
 docs/guide/responses.de.md
@@ -459,15 +478,18 @@ e2e/tests/composite.spec.ts
 e2e/tests/content.spec.ts
 e2e/tests/dates.spec.ts
 e2e/tests/documents.spec.ts
+e2e/tests/editor-language.spec.ts
 e2e/tests/editor-layout.spec.ts
 e2e/tests/editor.spec.ts
 e2e/tests/emailverify.spec.ts
+e2e/tests/english-coverage.spec.ts
 e2e/tests/form.spec.ts
 e2e/tests/group.spec.ts
 e2e/tests/helpers.ts
 e2e/tests/integrations.spec.ts
 e2e/tests/invitations.spec.ts
 e2e/tests/keyboard.spec.ts
+e2e/tests/language-flow.spec.ts
 e2e/tests/library.spec.ts
 e2e/tests/live.spec.ts
 e2e/tests/logo.spec.ts
@@ -500,6 +522,7 @@ packages/engine/src/changes.ts
 packages/engine/src/columns.ts
 packages/engine/src/composite.ts
 packages/engine/src/conditions.ts
+packages/engine/src/engineMessages.ts
 packages/engine/src/expression/ast.ts
 packages/engine/src/expression/evaluate.ts
 packages/engine/src/expression/index.ts
@@ -531,6 +554,7 @@ packages/engine/src/submission.ts
 packages/engine/src/summary.ts
 packages/engine/src/template.ts
 packages/engine/src/theme.ts
+packages/engine/src/uiLanguage.ts
 packages/engine/src/url-values.ts
 packages/engine/src/validate-answer.ts
 packages/engine/test/columns.test.ts
@@ -555,7 +579,9 @@ packages/engine/tsconfig.json
 packages/examples/package.json
 packages/examples/src/build.ts
 packages/examples/src/feedback.ts
+packages/examples/src/gallery.en.ts
 packages/examples/src/index.ts
+packages/examples/src/localised.ts
 packages/examples/src/quiz.ts
 packages/examples/src/survey.ts
 packages/examples/src/templates-a.ts
@@ -579,6 +605,7 @@ packages/schema/src/submission.ts
 packages/schema/tsconfig.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
+tools/check-languages.mjs
 tools/runtime.py
 tsconfig.base.json
 turbo.json

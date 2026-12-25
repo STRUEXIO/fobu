@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Field } from "@fobu/schema";
 import { capacityClaims, cleanAnswer, computeFlow, computePayment, indexForm, isEmptyValue, validateAnswer } from "@fobu/engine";
@@ -53,13 +54,13 @@ export async function editSubmission(
       .innerJoin(schema.forms, eq(schema.forms.id, schema.submissions.formId))
       .where(and(eq(schema.submissions.id, opts.submissionId), eq(schema.submissions.formId, opts.formId)))
       .limit(1);
-    if (!row) throw new HttpError(404, "Antwort nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Antwort nicht gefunden"));
     if (opts.baseRevision !== undefined && opts.baseRevision !== row.sub.revision) {
-      throw new HttpError(409, "Diese Angaben wurden inzwischen geändert. Bitte neu laden.", { conflict: true, revision: row.sub.revision });
+      throw new HttpError(409, uiText("Diese Angaben wurden inzwischen geändert. Bitte neu laden."), { conflict: true, revision: row.sub.revision });
     }
     // Freigabe entschieden (oder zurückgezogen): Ausfüllende können ihre Angaben nicht mehr selbst ändern.
     const approval = await approvalStatusOf(tx as Db, opts.submissionId);
-    if (opts.source === "self" && approval && APPROVAL_CLOSED.has(approval)) throw new HttpError(403, "Über deine Angaben wurde bereits entschieden – Änderungen bitte direkt beim Team anfragen.");
+    if (opts.source === "self" && approval && APPROVAL_CLOSED.has(approval)) throw new HttpError(403, uiText("Über deine Angaben wurde bereits entschieden – Änderungen bitte direkt beim Team anfragen."));
     const def = normalizeStored(row.version.definition);
     const idx = indexForm(def);
     const before = row.sub.answers as Record<string, unknown>;
@@ -80,13 +81,13 @@ export async function editSubmission(
 
     for (const [fieldId, raw] of Object.entries(opts.changes)) {
       const field = idx.fieldById.get(fieldId);
-      if (!field) throw new HttpError(400, `Unbekanntes Feld: ${fieldId}`);
+      if (!field) throw new HttpError(400, uiText("Unbekanntes Feld: {0}", fieldId));
       // Terminumfrage: Die Person selbst darf über die Antwortknöpfe der Einladung ändern, solange kein Termin festgelegt ist.
       const pollByMail =
         field.type === "poll" &&
         opts.source === "mail" &&
         !(await tx.select({ id: schema.pollDecisions.id }).from(schema.pollDecisions).where(and(eq(schema.pollDecisions.formId, opts.formId), eq(schema.pollDecisions.fieldId, fieldId))).limit(1)).length;
-      if (!EDITABLE_TYPES.has(field.type) && !pollByMail) throw new HttpError(400, `„${field.label}“ lässt sich nachträglich nicht ändern.`);
+      if (!EDITABLE_TYPES.has(field.type) && !pollByMail) throw new HttpError(400, uiText("„{0}“ lässt sich nachträglich nicht ändern.", field.label));
       if (field.type === "file_upload") {
         const refs = Array.isArray(raw) ? raw : [];
         const own = new Set(((before[fieldId] as Array<{ fileId: string }> | undefined) ?? []).map((r) => r.fileId));
@@ -99,11 +100,11 @@ export async function editSubmission(
           else next.push({ fileId: row.id, name: row.name, size: row.size, mimeType: row.mimeType });
         }
         if (bad) {
-          errors[fieldId] = [{ code: "invalid_file", message: "Bitte lade die Datei erneut hoch." }];
+          errors[fieldId] = [{ code: "invalid_file", message: uiText("Bitte lade die Datei erneut hoch.") }];
           continue;
         }
         if (!next.length) {
-          if (field.required) errors[fieldId] = [{ code: "required", message: "Pflichtangabe – kann nicht geleert werden." }];
+          if (field.required) errors[fieldId] = [{ code: "required", message: uiText("Pflichtangabe – kann nicht geleert werden.") }];
           else delete after[fieldId];
         } else {
           const issues = validateAnswer(field, next);
@@ -123,7 +124,7 @@ export async function editSubmission(
       const value = cleanAnswer(field, typeof raw === "string" ? raw.trim() : raw, ctx);
       if (isEmptyValue(value)) {
         if (field.required) {
-          errors[fieldId] = [{ code: "required", message: "Pflichtangabe – kann nicht geleert werden." }];
+          errors[fieldId] = [{ code: "required", message: uiText("Pflichtangabe – kann nicht geleert werden.") }];
           continue;
         }
         delete after[fieldId];
@@ -142,7 +143,7 @@ export async function editSubmission(
       const lookupErrors = await checkLookups(tx as Db, row.form.workspaceId, def, after);
       for (const [fid, issues] of Object.entries(lookupErrors)) if (diff[fid]) errors[fid] = issues;
     }
-    if (Object.keys(errors).length) throw new HttpError(422, "Ungültige Angaben", { ok: false, errors });
+    if (Object.keys(errors).length) throw new HttpError(422, uiText("Ungültige Angaben"), { ok: false, errors });
     if (Object.keys(diff).length === 0) return { changed: false, promoted: [] as string[], revision: row.sub.revision, removedFiles: [] as string[] };
 
     // Betriebsregeln (Kontingente, Zeitfenster) gelten aus der aktuellen Veröffentlichung –
@@ -161,13 +162,13 @@ export async function editSubmission(
           .where(and(eq(schema.submissions.formId, opts.formId), sql`${schema.submissions.dedupeKey} = ${dedupeKey}`, sql`${schema.submissions.id} <> ${opts.submissionId}`, eq(schema.submissions.isTest, false), sql`${schema.submissions.status} <> 'cancelled'`))
           .limit(1);
         if (dup) {
-          const message = "Mit dieser Angabe gibt es schon eine andere Antwort.";
+          const message = uiText("Mit dieser Angabe gibt es schon eine andere Antwort.");
           throw new HttpError(409, message, { ok: false, errors: { [uniqueId]: [{ code: "duplicate", message }] } });
         }
       }
     }
     const past = pastSlots(rules, after);
-    for (const fid of Object.keys(past)) if (diff[fid]) throw new HttpError(422, "Ungültige Angaben", { ok: false, errors: { [fid]: past[fid]! } });
+    for (const fid of Object.keys(past)) if (diff[fid]) throw new HttpError(422, uiText("Ungültige Angaben"), { ok: false, errors: { [fid]: past[fid]! } });
 
     // Kontingente: neue Wünsche bestätigter Anmeldungen brauchen einen freien Platz.
     if (row.sub.status === "confirmed") {
@@ -180,7 +181,7 @@ export async function editSubmission(
         if (u && u.used >= u.capacity) {
           const field = indexForm(rules).fieldById.get(c.fieldId) ?? idx.fieldById.get(c.fieldId)!;
           const label = "choices" in field ? field.choices.find((x) => x.id === c.choiceId)?.label : c.choiceId;
-          throw new HttpError(409, `„${label}“ ist ausgebucht.`, { ok: false, errors: { [c.fieldId]: [{ code: "capacity", message: `„${label}“ ist ausgebucht.` }] } });
+          throw new HttpError(409, uiText("„{0}“ ist ausgebucht.", label), { ok: false, errors: { [c.fieldId]: [{ code: "capacity", message: uiText("„{0}“ ist ausgebucht.", label) }] } });
         }
       }
     }
@@ -202,8 +203,8 @@ export async function editSubmission(
         });
         const message =
           opts.source === "self"
-            ? "Diese Angabe ändert den Betrag einer bereits bezahlten Zahlung und lässt sich hier nicht mehr ändern. Bitte wende dich an das Team."
-            : "Diese Angabe ändert den Betrag einer bereits bezahlten (oder laufenden) Zahlung. Erst erstatten bzw. bei Überweisung „Doch nicht bezahlt“ wählen, dann ändern.";
+            ? uiText("Diese Angabe ändert den Betrag einer bereits bezahlten Zahlung und lässt sich hier nicht mehr ändern. Bitte wende dich an das Team.")
+            : uiText("Diese Angabe ändert den Betrag einer bereits bezahlten (oder laufenden) Zahlung. Erst erstatten bzw. bei Überweisung „Doch nicht bezahlt“ wählen, dann ändern.");
         const fields = relevant.length ? relevant : Object.keys(diff);
         throw new HttpError(409, message, { ok: false, errors: Object.fromEntries(fields.map((fid) => [fid, [{ code: "payment_locked", message }]])) });
       }
@@ -256,7 +257,7 @@ export async function submissionDetail(db: Db, submissionId: string) {
 
 /** Schlagwörter säubern: getrimmt, eindeutig, kurz, höchstens 20. */
 export function cleanTags(input: unknown): string[] {
-  if (!Array.isArray(input)) throw new HttpError(400, "Schlagwörter als Liste angeben");
+  if (!Array.isArray(input)) throw new HttpError(400, uiText("Schlagwörter als Liste angeben"));
   const out: string[] = [];
   for (const t of input) {
     if (typeof t !== "string") continue;

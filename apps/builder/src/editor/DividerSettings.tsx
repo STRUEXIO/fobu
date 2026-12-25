@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import type { CSSProperties } from "react";
 import {
   Ban,
@@ -57,21 +58,21 @@ export const DIVIDER_LUCIDE: Record<DividerIcon, LucideIcon> = {
 };
 
 const COLOR_LABELS: Array<[Color, string]> = [
-  ["neutral", "Neutral"],
-  ["primary", "Akzentfarbe"],
-  ["info", "Info (Blau)"],
-  ["success", "Erfolg (Grün)"],
-  ["warning", "Hinweis (Orange)"],
-  ["danger", "Wichtig (Rot)"],
+  ["neutral", uiText("Neutral")],
+  ["primary", uiText("Akzentfarbe")],
+  ["info", uiText("Info (Blau)")],
+  ["success", uiText("Erfolg (Grün)")],
+  ["warning", uiText("Hinweis (Orange)")],
+  ["danger", uiText("Wichtig (Rot)")],
 ];
 const STYLE_LABELS: Array<[LineStyle, string]> = [
-  ["solid", "Durchgezogen"],
-  ["dashed", "Gestrichelt"],
-  ["dotted", "Gepunktet"],
-  ["double", "Doppelt"],
-  ["fade", "Auslaufend"],
+  ["solid", uiText("Durchgezogen")],
+  ["dashed", uiText("Gestrichelt")],
+  ["dotted", uiText("Gepunktet")],
+  ["double", uiText("Doppelt")],
+  ["fade", uiText("Auslaufend")],
 ];
-const STRENGTH_LABELS = ["kaum sichtbar", "dezent", "deutlich", "kräftig", "sehr kräftig"];
+const STRENGTH_LABELS = () => [uiText("kaum sichtbar"), uiText("dezent"), uiText("deutlich"), uiText("kräftig"), uiText("sehr kräftig")];
 
 function colorOf(c: Color, theme: FormDefinition["theme"]): string {
   return { neutral: theme.colors.text, primary: theme.colors.primary, info: "#2563eb", success: "#15803d", warning: "#b45309", danger: theme.colors.danger }[c] ?? theme.colors.text;
@@ -124,10 +125,10 @@ export function DividerSettings({ block, theme }: { block: DividerBlock; theme: 
 
   return (
     <>
-      <Section title="Linie">
+      <Section title={uiText("Linie")}>
         <fieldset>
-          <legend className="label">Linienart</legend>
-          <div role="radiogroup" aria-label="Linienart" className="grid grid-cols-5 gap-1">
+          <legend className="label">{uiText("Linienart")}</legend>
+          <div role="radiogroup" aria-label={uiText("Linienart")} className="grid grid-cols-5 gap-1">
             {STYLE_LABELS.map(([v, l]) => (
               <button
                 key={v}
@@ -146,17 +147,17 @@ export function DividerSettings({ block, theme }: { block: DividerBlock; theme: 
         </fieldset>
         <label className="block">
           <span className="label">
-            Ausprägung: <span className="font-normal text-mute">{STRENGTH_LABELS[strength - 1]}</span>
+            {uiText("Ausprägung:")} <span className="font-normal text-mute">{STRENGTH_LABELS()[strength - 1]}</span>
           </span>
           <input type="range" min={1} max={5} step={1} className="w-full accent-[var(--color-fobu)]" value={strength} onChange={(e) => set("strength", Number(e.target.value), `divstrength:${block.id}`)} />
           <span className="flex justify-between text-[11px] text-mute" aria-hidden="true">
-            <span>dezent</span>
-            <span>kräftig</span>
+            <span>{uiText("dezent")}</span>
+            <span>{uiText("kräftig")}</span>
           </span>
         </label>
         <fieldset>
-          <legend className="label">Farbe</legend>
-          <div role="radiogroup" aria-label="Farbe" className="flex flex-wrap gap-1.5">
+          <legend className="label">{uiText("Farbe")}</legend>
+          <div role="radiogroup" aria-label={uiText("Farbe")} className="flex flex-wrap gap-1.5">
             {COLOR_LABELS.map(([v, l]) => (
               <button
                 key={v}
@@ -173,19 +174,19 @@ export function DividerSettings({ block, theme }: { block: DividerBlock; theme: 
             ))}
           </div>
         </fieldset>
-        <Segmented label="Länge" value={block.width ?? "full"} options={[["short", "Kurz"], ["medium", "Halb"], ["full", "Ganze Breite"]]} onChange={(v) => set("width", v)} />
-        <Segmented label="Abstand" value={block.spacing ?? "normal"} options={[["compact", "Eng"], ["normal", "Normal"], ["wide", "Weit"]]} onChange={(v) => set("spacing", v)} />
+        <Segmented label={uiText("Länge")} value={block.width ?? "full"} options={[["short", uiText("Kurz")], ["medium", uiText("Halb")], ["full", uiText("Ganze Breite")]]} onChange={(v) => set("width", v)} />
+        <Segmented label={uiText("Abstand")} value={block.spacing ?? "normal"} options={[["compact", uiText("Eng")], ["normal", uiText("Normal")], ["wide", uiText("Weit")]]} onChange={(v) => set("spacing", v)} />
       </Section>
-      <Section title="In der Mitte (optional)">
+      <Section title={uiText("In der Mitte (optional)")}>
         <fieldset>
-          <legend className="label">Symbol</legend>
-          <div role="radiogroup" aria-label="Symbol" className="grid grid-cols-7 gap-1">
+          <legend className="label">{uiText("Symbol")}</legend>
+          <div role="radiogroup" aria-label={uiText("Symbol")} className="grid grid-cols-7 gap-1">
             <button
               type="button"
               role="radio"
               aria-checked={!block.icon}
-              aria-label="Kein Symbol"
-              title="Kein Symbol"
+              aria-label={uiText("Kein Symbol")}
+              title={uiText("Kein Symbol")}
               className={`grid h-8 place-items-center rounded-md border ${!block.icon ? "border-fobu bg-fobu-tint/50" : "border-line text-mute hover:border-line-strong"}`}
               onClick={() => set("icon", undefined)}
             >
@@ -210,7 +211,7 @@ export function DividerSettings({ block, theme }: { block: DividerBlock; theme: 
             })}
           </div>
         </fieldset>
-        <TextInput label="Text" value={block.text} placeholder="z. B. „oder“, „Teil 2“" onChange={(v) => set("text", v?.slice(0, 80), `divtext:${block.id}`)} />
+        <TextInput label={uiText("Text")} value={block.text} placeholder={uiText("z. B. „oder“, „Teil 2“")} onChange={(v) => set("text", v?.slice(0, 80), `divtext:${block.id}`)} />
       </Section>
     </>
   );

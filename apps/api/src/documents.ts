@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { and, eq, sql } from "drizzle-orm";
 import { computePayment, evaluateCondition, type PaymentLine } from "@fobu/engine";
 import type { DocumentTemplate, FileRef, FormDefinition } from "@fobu/schema";
@@ -46,7 +47,7 @@ export async function documentNumber(db: Db, formId: string, t: DocumentTemplate
     const again = await existing();
     if (again?.number) return again.number;
   }
-  throw new Error("Dokumentnummer konnte nicht vergeben werden.");
+  throw new Error(uiText("Dokumentnummer konnte nicht vergeben werden."));
 }
 
 /** Beispielnummer für die Vorschau (ohne zu vergeben). */

@@ -1,3 +1,4 @@
+import { uiText } from "./editorLanguage";
 import type { Automations, AutomationsInput, Block, FormDefinition } from "@fobu/schema";
 import type { DefinitionChange, FormSummary as Summary, LintIssue, QualityIssue } from "@fobu/engine";
 
@@ -14,6 +15,9 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("x-fobu-request", "1");
+  // WebKit may replace Accept-Language with the browser preference.
+  headers.set("x-fobu-language", document.documentElement.lang || "de");
+  headers.set("accept-language", document.documentElement.lang || "de");
   if (init.json !== undefined) headers.set("content-type", "application/json");
   let res: Response;
   try {
@@ -25,12 +29,12 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
     });
   } catch {
     // Offline, DNS, abgebrochene Verbindung: status 0 – nie mit „nicht angemeldet“ verwechseln.
-    throw new ApiError(0, "Keine Verbindung zum Server. Bitte Internetverbindung prüfen und erneut versuchen.", { offline: true });
+    throw new ApiError(0, uiText("Keine Verbindung zum Server. Bitte Internetverbindung prüfen und erneut versuchen."), { offline: true });
   }
   if (res.status === 204) return undefined as T;
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    const fallback = res.status >= 500 ? `Der Server ist gerade nicht erreichbar (Fehler ${res.status}). Bitte gleich noch einmal versuchen.` : `Fehler ${res.status}`;
+    const fallback = res.status >= 500 ? uiText("Der Server ist gerade nicht erreichbar (Fehler {0}). Bitte gleich noch einmal versuchen.", res.status) : uiText("Fehler {0}", res.status);
     throw new ApiError(res.status, typeof body.message === "string" ? body.message : fallback, body);
   }
   return body as T;
@@ -38,17 +42,17 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
 
 /** PDF vom Server holen (POST/GET); Fehler wie bei `request`. */
 async function requestPdf(path: string, json?: unknown): Promise<Blob> {
-  const headers = new Headers({ "x-fobu-request": "1" });
+  const headers = new Headers({ "x-fobu-request": "1", "x-fobu-language": document.documentElement.lang || "de", "accept-language": document.documentElement.lang || "de" });
   if (json !== undefined) headers.set("content-type", "application/json");
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, { method: json !== undefined ? "POST" : "GET", headers, credentials: "same-origin", ...(json !== undefined ? { body: JSON.stringify(json) } : {}) });
   } catch {
-    throw new ApiError(0, "Keine Verbindung zum Server. Bitte Internetverbindung prüfen und erneut versuchen.", { offline: true });
+    throw new ApiError(0, uiText("Keine Verbindung zum Server. Bitte Internetverbindung prüfen und erneut versuchen."), { offline: true });
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    throw new ApiError(res.status, typeof body.message === "string" ? body.message : `Fehler ${res.status}`, body);
+    throw new ApiError(res.status, typeof body.message === "string" ? body.message : uiText("Fehler {0}", res.status), body);
   }
   return res.blob();
 }
@@ -160,12 +164,12 @@ export interface Recipient {
   unsubscribedAt: string | null;
   createdAt: string;
 }
-export const LEVEL_LABEL: Record<Level, string> = { view: "Ansehen", responses: "Antworten", edit: "Bearbeiten", manage: "Verwalten" };
+export const LEVEL_LABEL: Record<Level, string> = { get view() { return uiText("Ansehen"); }, get responses() { return uiText("Antworten"); }, get edit() { return uiText("Bearbeiten"); }, get manage() { return uiText("Verwalten"); } };
 export const LEVEL_HINT: Record<Level, string> = {
-  view: "Formular und zusammengefasste Auswertung",
-  responses: "zusätzlich Einzelantworten, Export, Check-in",
-  edit: "zusätzlich Formular ändern und veröffentlichen",
-  manage: "zusätzlich Freigaben, Automationen, Löschen",
+  get view() { return uiText("Formular und zusammengefasste Auswertung"); },
+  get responses() { return uiText("zusätzlich Einzelantworten, Export, Check-in"); },
+  get edit() { return uiText("zusätzlich Formular ändern und veröffentlichen"); },
+  get manage() { return uiText("zusätzlich Freigaben, Automationen, Löschen"); },
 };
 export const atLeast = (have: Level | null | undefined, need: Level) => !!have && LEVELS.indexOf(have) >= LEVELS.indexOf(need);
 

@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Hono, MiddlewareHandler } from "hono";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
@@ -51,7 +52,7 @@ export function unverifiedEmails(secret: string, formId: string, def: FormDefini
     if (f.type !== "email" || !f.verify) continue;
     const v = answers[f.id];
     if (typeof v !== "string" || !v.trim()) continue;
-    if (!checkProof(secret, formId, f.id, v, p[f.id])) errors[f.id] = [{ code: "email_not_verified", message: "Bitte bestätige deine E-Mail-Adresse mit dem Code, den wir dir geschickt haben." }];
+    if (!checkProof(secret, formId, f.id, v, p[f.id])) errors[f.id] = [{ code: "email_not_verified", message: uiText("Bitte bestätige deine E-Mail-Adresse mit dem Code, den wir dir geschickt haben.") }];
   }
   return errors;
 }
@@ -66,37 +67,37 @@ export function registerEmailVerifyRoutes(pub: Hono<any>, d: { db: Db; config: C
       .from(schema.formVersions)
       .innerJoin(schema.forms, eq(schema.forms.id, schema.formVersions.formId))
       .where(eq(schema.formVersions.id, versionId));
-    if (!row || !row.form.publishedVersionId || row.form.status !== "live") throw new HttpError(404, "Formular nicht gefunden");
+    if (!row || !row.form.publishedVersionId || row.form.status !== "live") throw new HttpError(404, uiText("Formular nicht gefunden"));
     const def = normalizeStored(row.version.definition);
     const field = indexForm(def).fieldById.get(fieldId);
-    if (!field || field.type !== "email" || !field.verify) throw new HttpError(404, "Feld nicht gefunden");
+    if (!field || field.type !== "email" || !field.verify) throw new HttpError(404, uiText("Feld nicht gefunden"));
     return { form: row.form, def, field };
   };
 
   pub.post("/versions/:id/email-code", d.rateLimited, async (c) => {
     const body = z.object({ fieldId: z.string().max(64), email: z.string().max(254), lang: z.string().max(10).optional() }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     await d.requireAccess(c.req.param("id"), c.req.header("x-fobu-access"));
     const { form, def, field } = await fieldFor(c.req.param("id"), body.data.fieldId);
-    if (validateAnswer({ ...field, required: true }, body.data.email.trim()).length) throw new HttpError(422, "Bitte eine gültige E-Mail-Adresse eingeben.");
+    if (validateAnswer({ ...field, required: true }, body.data.email.trim()).length) throw new HttpError(422, uiText("Bitte eine gültige E-Mail-Adresse eingeben."));
     const email = norm(body.data.email);
     const [recent] = await db
       .select({ n: sql<number>`count(*)` })
       .from(schema.emailCodes)
       .where(and(eq(schema.emailCodes.formId, form.id), eq(schema.emailCodes.email, email), gt(schema.emailCodes.createdAt, new Date(Date.now() - 3600_000))));
-    if (Number(recent?.n ?? 0) >= MAX_CODES_PER_HOUR) throw new HttpError(429, "Zu viele Codes für diese Adresse. Bitte später erneut versuchen.");
+    if (Number(recent?.n ?? 0) >= MAX_CODES_PER_HOUR) throw new HttpError(429, uiText("Zu viele Codes für diese Adresse. Bitte später erneut versuchen."));
     const id = newId();
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     await db.insert(schema.emailCodes).values({ id, formId: form.id, fieldId: field.id, email, codeHash: hashCode(id, code), expiresAt: new Date(Date.now() + CODE_TTL_MS) });
     const lang = body.data.lang && [def.settings.language, ...def.settings.languages].includes(body.data.lang) ? body.data.lang : def.settings.language;
-    if (!d.mailer) throw new HttpError(503, "E-Mail-Versand ist nicht eingerichtet.");
+    if (!d.mailer) throw new HttpError(503, uiText("E-Mail-Versand ist nicht eingerichtet."));
     await d.mailer.send(emailCodeMail({ def, to: body.data.email.trim(), code, lang }));
     return c.json({ ok: true, expiresInMinutes: CODE_TTL_MS / 60000 });
   });
 
   pub.post("/versions/:id/email-code/verify", d.verifyLimited, async (c) => {
     const body = z.object({ fieldId: z.string().max(64), email: z.string().max(254), code: z.string().max(12) }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     await d.requireAccess(c.req.param("id"), c.req.header("x-fobu-access"));
     const { form, field } = await fieldFor(c.req.param("id"), body.data.fieldId);
     const email = norm(body.data.email);
@@ -106,12 +107,12 @@ export function registerEmailVerifyRoutes(pub: Hono<any>, d: { db: Db; config: C
       .where(and(eq(schema.emailCodes.formId, form.id), eq(schema.emailCodes.fieldId, field.id), eq(schema.emailCodes.email, email), isNull(schema.emailCodes.verifiedAt), gt(schema.emailCodes.expiresAt, new Date())))
       .orderBy(desc(schema.emailCodes.createdAt))
       .limit(1);
-    if (!row) throw new HttpError(410, "Der Code ist abgelaufen. Bitte einen neuen anfordern.");
-    if (row.attempts >= MAX_ATTEMPTS) throw new HttpError(429, "Zu viele Versuche. Bitte einen neuen Code anfordern.");
+    if (!row) throw new HttpError(410, uiText("Der Code ist abgelaufen. Bitte einen neuen anfordern."));
+    if (row.attempts >= MAX_ATTEMPTS) throw new HttpError(429, uiText("Zu viele Versuche. Bitte einen neuen Code anfordern."));
     await db.update(schema.emailCodes).set({ attempts: row.attempts + 1 }).where(eq(schema.emailCodes.id, row.id));
     const want = Buffer.from(row.codeHash);
     const got = Buffer.from(hashCode(row.id, body.data.code.replace(/\D/g, "")));
-    if (want.length !== got.length || !timingSafeEqual(want, got)) throw new HttpError(422, "Der Code stimmt nicht.");
+    if (want.length !== got.length || !timingSafeEqual(want, got)) throw new HttpError(422, uiText("Der Code stimmt nicht."));
     await db.update(schema.emailCodes).set({ verifiedAt: new Date() }).where(eq(schema.emailCodes.id, row.id));
     return c.json({ ok: true, proof: verificationProof(config.SESSION_SECRET, form.id, field.id, email) });
   });

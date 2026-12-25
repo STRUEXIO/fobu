@@ -195,7 +195,7 @@ export async function runJob(deps: WorkerDeps, payload: JobPayload): Promise<voi
     const field = fieldId ? indexForm(ctx.def).fieldById.get(fieldId) : undefined;
     const to = fieldId ? ctx.sub.answers[fieldId] : undefined;
     if (!field || field.type !== "email" || typeof to !== "string" || validateAnswer(field, to).length) return;
-    await deps.mailer.send(paymentReceivedMail({ def: ctx.def, to, amount: formatMoney(p.amountCents, p.currency), reference: p.reference }));
+    await deps.mailer.send(paymentReceivedMail({ def: localize(ctx.def, ctx.lang), to, amount: formatMoney(p.amountCents, p.currency, (ctx.lang ?? ctx.def.settings.language).startsWith("en") ? "en-GB" : "de-DE"), reference: p.reference }));
     return;
   }
   if (payload.type === "poll") {

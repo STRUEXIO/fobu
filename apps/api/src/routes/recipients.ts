@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
@@ -23,7 +24,7 @@ export function registerRecipientRoutes(admin: Hono<Env>, ctx: RouteCtx & { acce
       .from(schema.recipientLists)
       .where(and(eq(schema.recipientLists.id, id ?? ""), eq(schema.recipientLists.workspaceId, c.get("user").workspaceId)))
       .limit(1);
-    if (!l) throw new HttpError(404, "Liste nicht gefunden");
+    if (!l) throw new HttpError(404, uiText("Liste nicht gefunden"));
     const level = listLevel(await accessOf(c), l);
     requireLevel(level, need, "diese Empfängerliste");
     return { list: l, level: level! };
@@ -64,7 +65,7 @@ export function registerRecipientRoutes(admin: Hono<Env>, ctx: RouteCtx & { acce
   admin.post("/recipient-lists", async (c) => {
     const user = c.get("user");
     const body = z.object({ name: z.string().trim().min(1).max(120), description: z.string().trim().max(500).optional(), allowUnsubscribe: z.boolean().optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Name fehlt");
+    if (!body.success) throw new HttpError(400, uiText("Name fehlt"));
     const row = { id: newId(), workspaceId: user.workspaceId, name: body.data.name, description: body.data.description || null, allowUnsubscribe: body.data.allowUnsubscribe === false ? 0 : 1, createdBy: user.id };
     await db.insert(schema.recipientLists).values(row);
     await audit(c, "recipients.create", { type: "recipient_list", id: row.id, label: row.name });
@@ -74,7 +75,7 @@ export function registerRecipientRoutes(admin: Hono<Env>, ctx: RouteCtx & { acce
   admin.put("/recipient-lists/:lid", async (c) => {
     const { list } = await listFor(c, "manage");
     const body = z.object({ name: z.string().trim().min(1).max(120).optional(), description: z.string().trim().max(500).nullable().optional(), allowUnsubscribe: z.boolean().optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const patch: Partial<typeof schema.recipientLists.$inferInsert> = { updatedAt: new Date() };
     if (body.data.name) patch.name = body.data.name;
     if (body.data.description !== undefined) patch.description = body.data.description || null;
@@ -104,9 +105,9 @@ export function registerRecipientRoutes(admin: Hono<Env>, ctx: RouteCtx & { acce
   admin.post("/recipient-lists/:lid/recipients", async (c) => {
     const { list } = await listFor(c, "edit");
     const text = ((await json(c)) as { text?: unknown })?.text;
-    if (typeof text !== "string" || text.length > 2_000_000) throw new HttpError(400, "Liste fehlt");
+    if (typeof text !== "string" || text.length > 2_000_000) throw new HttpError(400, uiText("Liste fehlt"));
     const { people, columns, invalid } = parseRecipientTable(text);
-    if (people.length > 20_000) throw new HttpError(413, "Höchstens 20 000 Adressen auf einmal");
+    if (people.length > 20_000) throw new HttpError(413, uiText("Höchstens 20 000 Adressen auf einmal"));
     const known = new Set(
       (await db.select({ email: schema.recipients.email }).from(schema.recipients).where(eq(schema.recipients.listId, list.id))).map((r) => r.email),
     );
@@ -147,7 +148,7 @@ export function registerRecipientRoutes(admin: Hono<Env>, ctx: RouteCtx & { acce
   admin.post("/forms/:id/invitees/from-lists", async (c) => {
     const form = await formFor(c, "edit");
     const ids = z.array(z.string().max(64)).min(1).max(20).safeParse(((await json(c)) as { listIds?: unknown })?.listIds);
-    if (!ids.success) throw new HttpError(400, "Bitte mindestens eine Liste wählen");
+    if (!ids.success) throw new HttpError(400, uiText("Bitte mindestens eine Liste wählen"));
     const lists = [];
     for (const id of ids.data) lists.push((await listFor(c, "view", id)).list);
     const rows = await db

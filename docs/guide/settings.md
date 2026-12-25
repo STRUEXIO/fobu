@@ -6,7 +6,7 @@
 
 Create a group for the workshop team, add one test member and share a folder with that group. Grants may apply to all forms, a folder including descendants or a single form. Check access with the member account. If removing a grant has no visible effect, inspect parent folders and group memberships. Check file library folders and recipient lists separately.
 
-Use **Ansehen** for viewing, **Antworten** for handling responses, **Bearbeiten** for changing the form and **Verwalten** for management including sharing and automations. Start with the narrowest scope. Under **Administration → Anmeldung** connect an OpenID Connect provider using its issuer and client settings. Register the displayed callback with the provider. Test a new member in a private window before changing signup restrictions. Keep a working local administrator account.
+Use **View** for viewing, **Responses** for handling responses, **Edit** for changing the form and **Manage** for management including sharing and automations. Start with the narrowest scope. Under **Administration → Sign-in** connect an OpenID Connect provider using its issuer and client settings. Register the displayed callback with the provider. Test a new member in a private window before changing signup restrictions. Keep a working local administrator account.
 
 ## Which variables reach the container?
 

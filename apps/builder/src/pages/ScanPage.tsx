@@ -1,9 +1,10 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, AlertTriangle, ListChecks, Undo2 } from "lucide-react";
 import { api, ApiError, type Attendee } from "../lib/api";
 import { Link } from "../lib/router";
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) => new Date(iso).toLocaleTimeString(uiRegion(), { hour: "2-digit", minute: "2-digit" });
 
 /**
  * Landeseite eines gescannten Tickets (Handy-Kamera → Link → hier).
@@ -24,7 +25,7 @@ export function ScanPage({ code }: { code: string }) {
       setResult(r.alreadyCheckedIn ? "again" : "new");
       navigator.vibrate?.(r.alreadyCheckedIn ? [80, 60, 80] : 60);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Der Check-in konnte nicht gespeichert werden.");
+      setError(e instanceof ApiError ? e.message : uiText("Der Check-in konnte nicht gespeichert werden."));
     } finally {
       setBusy(false);
     }
@@ -48,7 +49,7 @@ export function ScanPage({ code }: { code: string }) {
         }
         await checkIn(a);
       } catch (e) {
-        setError(e instanceof ApiError ? e.message : "Der Code konnte nicht geprüft werden.");
+        setError(e instanceof ApiError ? e.message : uiText("Der Code konnte nicht geprüft werden."));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,7 +63,7 @@ export function ScanPage({ code }: { code: string }) {
       setData({ ...data, checkedInAt: null });
       setResult("undone");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Zurücknehmen fehlgeschlagen.");
+      setError(e instanceof ApiError ? e.message : uiText("Zurücknehmen fehlgeschlagen."));
     } finally {
       setBusy(false);
     }
@@ -77,36 +78,36 @@ export function ScanPage({ code }: { code: string }) {
         {error ? (
           <>
             <AlertTriangle size={56} className="mx-auto" aria-hidden="true" />
-            <p className="mt-3 text-2xl font-bold">{data ? "Nicht gespeichert" : "Unbekannter Code"}</p>
+            <p className="mt-3 text-2xl font-bold">{data ? uiText("Nicht gespeichert") : uiText("Unbekannter Code")}</p>
             <p className="mt-1 opacity-90">{error}</p>
           </>
         ) : !data ? (
-          <p className="text-xl">Wird geprüft …</p>
+          <p className="text-xl">{uiText("Wird geprüft …")}</p>
         ) : data.status === "cancelled" ? (
           <>
             <AlertTriangle size={56} className="mx-auto" aria-hidden="true" />
-            <p className="mt-3 text-2xl font-bold">Storniert</p>
+            <p className="mt-3 text-2xl font-bold">{uiText("Storniert")}</p>
             <p className="mt-1 text-lg">{data.name}</p>
           </>
         ) : result === "waitlist" ? (
           <>
             <AlertTriangle size={56} className="mx-auto" aria-hidden="true" />
             <p className="mt-3 text-3xl font-bold">{data.name}</p>
-            <p className="mt-1 text-lg">Steht auf der Warteliste – nicht eingecheckt</p>
+            <p className="mt-1 text-lg">{uiText("Steht auf der Warteliste – nicht eingecheckt")}</p>
           </>
         ) : result === "undone" ? (
           <>
             <Undo2 size={56} className="mx-auto" aria-hidden="true" />
             <p className="mt-3 text-3xl font-bold">{data.name}</p>
-            <p className="mt-1 text-lg">Check-in zurückgenommen</p>
+            <p className="mt-1 text-lg">{uiText("Check-in zurückgenommen")}</p>
           </>
         ) : (
           <>
             {result === "again" ? <AlertTriangle size={56} className="mx-auto" aria-hidden="true" /> : <CheckCircle2 size={56} className="mx-auto" aria-hidden="true" />}
             <p className="mt-3 text-3xl font-bold">{data.name}</p>
             <p className="mt-1 text-lg">
-              {result === "again" ? `Schon eingecheckt um ${time(data.checkedInAt!)}` : "Eingecheckt"}
-              {data.status === "waitlist" && " · Warteliste (bestätigt)"}
+              {result === "again" ? uiText("Schon eingecheckt um {0}", time(data.checkedInAt!)) : uiText("Eingecheckt")}
+              {data.status === "waitlist" && (" " + uiText("· Warteliste (bestätigt)"))}
             </p>
           </>
         )}
@@ -125,20 +126,20 @@ export function ScanPage({ code }: { code: string }) {
           )}
           <div className="flex flex-wrap gap-2">
             <Link to={`/forms/${data.formId}/checkin`} className="btn-primary">
-              <ListChecks size={16} /> Teilnehmerliste
+              <ListChecks size={16} /> {uiText("Teilnehmerliste")}
             </Link>
             {data.status !== "cancelled" && data.checkedInAt && (
               <button className="btn-outline" disabled={busy} onClick={() => void undo()}>
-                <Undo2 size={16} /> Rückgängig
+                <Undo2 size={16} /> {uiText("Rückgängig")}
               </button>
             )}
             {data.status !== "cancelled" && !data.checkedInAt && (result === "undone" || result === "waitlist") && (
               <button className="btn-outline" disabled={busy} onClick={() => void checkIn(data, data.status === "waitlist")}>
-                <CheckCircle2 size={16} /> {data.status === "waitlist" ? "Trotzdem einchecken (wird protokolliert)" : "Erneut einchecken"}
+                <CheckCircle2 size={16} /> {data.status === "waitlist" ? uiText("Trotzdem einchecken (wird protokolliert)") : uiText("Erneut einchecken")}
               </button>
             )}
           </div>
-          <p className="text-sm text-mute">Nächstes Ticket einfach mit der Handykamera scannen.</p>
+          <p className="text-sm text-mute">{uiText("Nächstes Ticket einfach mit der Handykamera scannen.")}</p>
         </div>
       )}
     </main>

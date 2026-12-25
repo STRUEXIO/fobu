@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { type CatalogEntry, CATALOG, catalogFor, searchCatalog } from "../lib/catalog";
@@ -72,7 +73,7 @@ export function SlashInsert({ onInsert, autoFocus, compact }: { onInsert: (entry
         <button
           type="button"
           className="icon-btn"
-          aria-label="Element hinzufügen"
+          aria-label={uiText("Element hinzufügen")}
           // Fokus im Eingabefeld lassen – sonst schließt dessen onBlur das gerade geöffnete Menü wieder.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -87,7 +88,7 @@ export function SlashInsert({ onInsert, autoFocus, compact }: { onInsert: (entry
         <input
           ref={inputRef}
           className="ghost-input h-10 text-[15px]"
-          placeholder="Frage eintippen oder / für Feldtypen"
+          placeholder={uiText("Frage eintippen oder / für Feldtypen")}
           value={text}
           role="combobox"
           aria-expanded={open}
@@ -112,7 +113,7 @@ export function SlashInsert({ onInsert, autoFocus, compact }: { onInsert: (entry
               e.preventDefault();
               const entry = catalogFor(guessFieldType(text));
               choose(entry, text.trim());
-              setNote(entry.type === "short_text" ? null : `Als „${entry.label}“ angelegt – Fragetyp im Seitenpanel änderbar.`);
+              setNote(entry.type === "short_text" ? null : uiText("Als „{0}“ angelegt – Fragetyp im Seitenpanel änderbar.", entry.label));
             }
           }}
         />
@@ -124,16 +125,16 @@ export function SlashInsert({ onInsert, autoFocus, compact }: { onInsert: (entry
         <ul
           id={listId}
           role="listbox"
-          aria-label="Feldtypen"
+          aria-label={uiText("Feldtypen")}
           className="absolute left-10 top-11 z-30 max-h-80 w-72 overflow-auto rounded-lg border border-line bg-paper p-1 shadow-xl"
         >
-          {results.length === 0 && <li className="px-3 py-2 text-sm text-mute">Kein Feldtyp gefunden</li>}
+          {results.length === 0 && <li className="px-3 py-2 text-sm text-mute">{uiText("Kein Feldtyp gefunden")}</li>}
           {results.map((r, i) => {
             const Icon = r.icon;
             const showGroup = i === 0 || results[i - 1]!.group !== r.group;
             return (
-              <li key={`${r.group}:${r.type}`} role="presentation">
-                {showGroup && <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold text-mute">{r.group}</div>}
+              <li key={`${r.group}:${r.type}:${r.label}`} role="presentation">
+                {showGroup && <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold text-mute">{uiText(r.group)}</div>}
                 <div
                   id={`${listId}-${i}`}
                   role="option"

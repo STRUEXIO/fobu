@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import { type Block, type Field, type FormDefinition, isField } from "@fobu/schema";
@@ -61,8 +62,8 @@ const strMap = (raw: unknown, max = 2000): Record<string, string> =>
  */
 export async function saveResume(db: Db, versionId: string, body: Record<string, unknown>) {
   const { form, def } = await loadVersion(db, versionId);
-  if (form.status !== "live") throw new HttpError(410, "Dieses Formular nimmt keine Antworten mehr an.");
-  if (!def.settings.resumeLinks) throw new HttpError(403, "Für dieses Formular gibt es keine Fortsetzungslinks.");
+  if (form.status !== "live") throw new HttpError(410, uiText("Dieses Formular nimmt keine Antworten mehr an."));
+  if (!def.settings.resumeLinks) throw new HttpError(403, uiText("Für dieses Formular gibt es keine Fortsetzungslinks."));
   const answers = await keepAnswers(db, form.id, def, body.answers);
   const email = typeof body.email === "string" && EMAIL.test(body.email.trim()) ? body.email.trim().toLowerCase() : null;
   const days = Math.min(RESUME_MAX_DAYS, def.settings.retentionDays ?? RESUME_MAX_DAYS);
@@ -174,7 +175,7 @@ export function selfEditChanges(
   const conflicts = fields.filter((f) => selfEditMode(f, locked) === "readonly" && f.id in input.answers && !same(input.answers[f.id], before[f.id]));
   if (conflicts.length) {
     const msg = (f: Field) => (locked.has(f.id) ? "Diese Angabe ändert den Betrag einer bereits bezahlten Zahlung und lässt sich hier nicht mehr ändern. Bitte wende dich an das Team." : "Diese Angabe lässt sich hier nicht ändern. Bitte wende dich an das Team.");
-    throw new HttpError(409, "Gesperrte Angabe", { ok: false, errors: Object.fromEntries(conflicts.map((f) => [f.id, [{ code: locked.has(f.id) ? "payment_locked" : "self_edit_locked", message: msg(f) }]])) });
+    throw new HttpError(409, uiText("Gesperrte Angabe"), { ok: false, errors: Object.fromEntries(conflicts.map((f) => [f.id, [{ code: locked.has(f.id) ? "payment_locked" : "self_edit_locked", message: msg(f) }]])) });
   }
   for (const f of fields) {
     if (selfEditMode(f, locked) === "edit") continue;
@@ -184,7 +185,7 @@ export function selfEditChanges(
     else other[f.id] = beforeOther[f.id]!;
   }
   const res = checkSubmission(def, { ...input, answers, other });
-  if (!res.ok) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: res.errors });
+  if (!res.ok) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: res.errors });
   const changes: Record<string, unknown> = {};
   for (const f of fields) {
     if (selfEditMode(f, locked) !== "edit") continue;

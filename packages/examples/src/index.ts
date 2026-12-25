@@ -82,3 +82,4 @@ export function getExample(slug: string): FormDefinition | undefined {
   return ex ? FormDefinition.parse(ex.input) : undefined;
 }
 export { feedback, quiz, survey, workshop };
+export { bundledTemplates, englishTemplateText, gallery } from "./localised";

@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { and, eq, inArray } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -44,14 +45,14 @@ function fieldMeta(f: Field, lang: string) {
 }
 
 export async function buildPublicResults(db: Db, form: Form, opts: { viewerSubmissionId?: string; lang?: string }) {
-  if (!form.publishedVersionId) throw new HttpError(404, "Formular nicht gefunden");
+  if (!form.publishedVersionId) throw new HttpError(404, uiText("Formular nicht gefunden"));
   const [version] = await db.select().from(schema.formVersions).where(eq(schema.formVersions.id, form.publishedVersionId));
-  if (!version) throw new HttpError(404, "Formular nicht gefunden");
+  if (!version) throw new HttpError(404, uiText("Formular nicht gefunden"));
   const base = normalizeStored(version.definition);
   const lang = opts.lang && [base.settings.language, ...base.settings.languages].includes(opts.lang) ? opts.lang : base.settings.language;
   const def = localize(base, lang);
   const pr = def.settings.publicResults;
-  if (pr.mode === "off") throw new HttpError(404, "Für dieses Formular sind keine Ergebnisse freigegeben.");
+  if (pr.mode === "off") throw new HttpError(404, uiText("Für dieses Formular sind keine Ergebnisse freigegeben."));
 
   const rows = await db
     .select({ id: schema.submissions.id, answers: schema.submissions.answers, createdAt: schema.submissions.createdAt })
@@ -90,7 +91,7 @@ export async function buildPublicResults(db: Db, form: Form, opts: { viewerSubmi
     const a = r.answers as Record<string, unknown>;
     const rawName = nameField && "type" in nameField && nameField.id in a ? formatAnswer(nameField as Field, a[nameField.id]) : "";
     return {
-      name: rawName.trim().slice(0, 80) || `Person ${rows.length > MAX_PEOPLE ? rows.length - MAX_PEOPLE + i + 1 : i + 1}`,
+      name: rawName.trim().slice(0, 80) || uiText("Person {0}", rows.length > MAX_PEOPLE ? rows.length - MAX_PEOPLE + i + 1 : i + 1),
       own: r.id === opts.viewerSubmissionId,
       answers: Object.fromEntries(
         fields
@@ -113,13 +114,13 @@ export function registerLiveResultPublicRoutes(
   /** Nach dem Absenden (Token aus Antwort, Mail oder Verwaltungslink). */
   pub.get("/live-results/:token", d.rateLimited, async (c) => {
     const sid = verifyResultsToken(config.SESSION_SECRET, c.req.param("token"));
-    if (!sid) throw new HttpError(404, "Dieser Link ist ungültig.");
+    if (!sid) throw new HttpError(404, uiText("Dieser Link ist ungültig."));
     const [row] = await db
       .select({ form: schema.forms, status: schema.submissions.status })
       .from(schema.submissions)
       .innerJoin(schema.forms, eq(schema.forms.id, schema.submissions.formId))
       .where(eq(schema.submissions.id, sid));
-    if (!row) throw new HttpError(404, "Diese Antwort gibt es nicht mehr.");
+    if (!row) throw new HttpError(404, uiText("Diese Antwort gibt es nicht mehr."));
     noStore(c);
     return c.json({ ...(await buildPublicResults(db, row.form, { viewerSubmissionId: sid, lang: c.req.query("lang") })), slug: row.form.slug });
   });
@@ -127,10 +128,10 @@ export function registerLiveResultPublicRoutes(
   /** Vor dem Abstimmen – nur wenn ausdrücklich freigegeben und das Formular online ist. */
   pub.get("/versions/:id/live-results", d.rateLimited, async (c) => {
     const [row] = await db.select({ form: schema.forms }).from(schema.formVersions).innerJoin(schema.forms, eq(schema.forms.id, schema.formVersions.formId)).where(eq(schema.formVersions.id, c.req.param("id")));
-    if (!row || row.form.publishedVersionId !== c.req.param("id") || !["live", "closed"].includes(row.form.status)) throw new HttpError(404, "Nicht gefunden");
+    if (!row || row.form.publishedVersionId !== c.req.param("id") || !["live", "closed"].includes(row.form.status)) throw new HttpError(404, uiText("Nicht gefunden"));
     const [v] = await db.select({ definition: schema.formVersions.definition }).from(schema.formVersions).where(eq(schema.formVersions.id, c.req.param("id")));
     const def = normalizeStored(v!.definition);
-    if (!def.settings.publicResults.beforeSubmit) throw new HttpError(404, "Nicht gefunden");
+    if (!def.settings.publicResults.beforeSubmit) throw new HttpError(404, uiText("Nicht gefunden"));
     await d.requireAccess(c.req.param("id"), c.req.header("x-fobu-access"));
     noStore(c);
     return c.json(await buildPublicResults(db, row.form, { lang: c.req.query("lang") }));
@@ -149,7 +150,7 @@ export function registerPollRoutes(admin: Hono<Env>, d: { db: Db; formFor: (c: C
     const [v] = ids.length ? await db.select({ definition: schema.formVersions.definition }).from(schema.formVersions).where(eq(schema.formVersions.id, ids[0]!)) : [];
     const def = normalizeStored(v?.definition ?? form.draft);
     const f = def.pages.flatMap((p) => p.blocks).find((b) => b.id === fieldId);
-    if (!f || f.type !== "poll") throw new HttpError(404, "Terminumfrage nicht gefunden");
+    if (!f || f.type !== "poll") throw new HttpError(404, uiText("Terminumfrage nicht gefunden"));
     return { def, field: f as FieldOf<"poll"> };
   };
 
@@ -162,10 +163,10 @@ export function registerPollRoutes(admin: Hono<Env>, d: { db: Db; formFor: (c: C
   admin.put("/forms/:id/poll-decisions/:fieldId", async (c) => {
     const form = await formFor(c, "edit");
     const body = z.object({ optionId: z.string().min(1).max(64), notify: z.boolean().default(false), message: z.string().max(2000).optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const { field, def } = await pollField(form, c.req.param("fieldId"));
     const option = field.options.find((o) => o.id === body.data.optionId);
-    if (!option) throw new HttpError(400, "Diesen Termin gibt es in der Umfrage nicht.");
+    if (!option) throw new HttpError(400, uiText("Diesen Termin gibt es in der Umfrage nicht."));
     const user = c.get("user");
     let notified = 0;
     await db.transaction(async (tx) => {

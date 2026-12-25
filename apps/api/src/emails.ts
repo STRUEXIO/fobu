@@ -1,3 +1,4 @@
+import { uiText, uiRegion, withLanguage } from "./uiLanguage";
 import type { FormDefinition } from "@fobu/schema";
 import { formatAnswer, formatSepa, indexForm, mandateText, maskIban, renderTemplate, richTextPlain, richTextToHtml, sepaValue } from "@fobu/engine";
 import type { MailMessage } from "./mail";
@@ -38,15 +39,15 @@ function sepaBlocks(def: FormDefinition, sub: SubmissionView, lang: string): { h
     const v = sepaValue(sub.answers[f.id]);
     if (!v?.reference) continue;
     const rows = [
-      ["Zahlungsempfänger", f.creditorName],
-      ["Gläubiger-Identifikationsnummer", f.creditorId],
-      ["Mandatsreferenz", v.reference],
-      ["Kontoinhaber", v.holder],
+      [uiText("Zahlungsempfänger"), f.creditorName],
+      [uiText("Gläubiger-Identifikationsnummer"), f.creditorId],
+      [uiText("Mandatsreferenz"), v.reference],
+      [uiText("Kontoinhaber"), v.holder],
       ["IBAN", maskIban(v.iban)],
-      ["Art", f.recurring ? "Wiederkehrende Zahlungen" : "Einmalige Zahlung"],
+      [uiText("Art"), f.recurring ? uiText("Wiederkehrende Zahlungen") : uiText("Einmalige Zahlung")],
     ];
-    out.html += `<div style="margin:20px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px"><p style="margin:0 0 8px;font-weight:600">SEPA-Lastschriftmandat</p>${answersTable(rows.map(([label, value]) => ({ label: label!, value: value! })))}<p style="margin:10px 0 0;color:#4b5563;font-size:13px">${esc(mandateText(f, lang))}</p></div>`;
-    out.text += ["", "SEPA-Lastschriftmandat", ...rows.map(([l, x]) => `${l}: ${x}`), mandateText(f, lang)].join("\n");
+    out.html += `<div style="margin:20px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px"><p style="margin:0 0 8px;font-weight:600">${uiText("SEPA-Lastschriftmandat")}</p>${answersTable(rows.map(([label, value]) => ({ label: label!, value: value! })))}<p style="margin:10px 0 0;color:#4b5563;font-size:13px">${esc(mandateText(f, lang))}</p></div>`;
+    out.text += ["", uiText("SEPA-Lastschriftmandat"), ...rows.map(([l, x]) => `${l}: ${x}`), mandateText(f, lang)].join("\n");
   }
   return out;
 }
@@ -54,7 +55,7 @@ function sepaBlocks(def: FormDefinition, sub: SubmissionView, lang: string): { h
 const ctx = (sub: SubmissionView) => ({ answers: sub.answers, other: sub.other, vars: sub.variables, hidden: sub.hidden });
 
 function layout(accent: string, title: string, inner: string, footer: string) {
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title></head>
+  return `<!doctype html><html lang="${uiRegion().slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title></head>
 <body style="margin:0;background:#f3f4f6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#111827;font-size:15px;line-height:1.55">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden">
@@ -124,7 +125,7 @@ export const MAIL_TEXTS = {
 export type MailTexts = (typeof MAIL_TEXTS)["de"];
 export const mailTexts = (lang: string): MailTexts => (lang.startsWith("de") ? MAIL_TEXTS.de : MAIL_TEXTS.en);
 
-const fmtDate = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
+const fmtDate = (d: Date) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
 
 export function teamNotification(opts: {
   def: FormDefinition;
@@ -134,21 +135,23 @@ export function teamNotification(opts: {
   replyTo?: string;
   adminUrl: string;
 }): MailMessage {
-  const { def, sub } = opts;
-  const idx = indexForm(def);
-  const subject = opts.subject ? renderTemplate(opts.subject, idx, ctx(sub)) : `Neue Antwort: ${def.title}`;
-  const rows = answerRows(def, sub);
-  const html = layout(
-    def.theme.colors.primary,
-    subject,
-    `<h1 style="margin:0 0 4px;font-size:20px">${esc(subject)}</h1>
-<p style="margin:0 0 16px;color:#6b7280">${esc(def.title)} · ${esc(fmtDate(sub.createdAt))}</p>
-${answersTable(rows)}
-<p style="margin:0 0 8px"><a href="${esc(opts.adminUrl)}" style="color:${def.theme.colors.primary};font-weight:600">Alle Antworten ansehen</a></p>`,
-    "Diese Benachrichtigung kommt von Fobu. Empfänger legst du im Editor unter „Automationen“ fest.",
-  );
-  const text = [subject, `${def.title} – ${fmtDate(sub.createdAt)}`, "", ...rows.map((r) => `${r.label}: ${r.value}`), "", `Alle Antworten: ${opts.adminUrl}`].join("\n");
-  return { to: opts.to, subject, text, html, ...(opts.replyTo ? { replyTo: opts.replyTo } : {}) };
+  return withLanguage(opts.def.settings.language, () => {
+    const { def, sub } = opts;
+    const idx = indexForm(def);
+    const subject = opts.subject ? renderTemplate(opts.subject, idx, ctx(sub)) : uiText("Neue Antwort: {0}", def.title);
+    const rows = answerRows(def, sub);
+    const html = layout(
+      def.theme.colors.primary,
+      subject,
+      `<h1 style="margin:0 0 4px;font-size:20px">${esc(subject)}</h1>
+  <p style="margin:0 0 16px;color:#6b7280">${esc(def.title)} · ${esc(fmtDate(sub.createdAt))}</p>
+  ${answersTable(rows)}
+  <p style="margin:0 0 8px"><a href="${esc(opts.adminUrl)}" style="color:${def.theme.colors.primary};font-weight:600">${uiText("Alle Antworten ansehen")}</a></p>`,
+      uiText("Diese Benachrichtigung kommt von Fobu. Empfänger legst du im Editor unter „Automationen“ fest."),
+    );
+    const text = [subject, `${def.title} – ${fmtDate(sub.createdAt)}`, "", ...rows.map((r) => `${r.label}: ${r.value}`), "", uiText("Alle Antworten: {0}", opts.adminUrl)].join("\n");
+    return { to: opts.to, subject, text, html, ...(opts.replyTo ? { replyTo: opts.replyTo } : {}) };
+  });
 }
 
 export function confirmationMail(opts: {
@@ -175,62 +178,64 @@ export function confirmationMail(opts: {
   /** Ergebnisse für Teilnehmende (Terminumfrage, Live-Ergebnis). */
   resultsUrl?: string;
 }): MailMessage {
-  const L = mailTexts(opts.lang ?? "de");
-  const { def, sub } = opts;
-  const idx = indexForm(def);
-  const subject = renderTemplate(opts.subject, idx, ctx(sub));
-  const body = renderTemplate(opts.body, idx, ctx(sub));
-  const rows = opts.includeAnswers ? answerRows(def, sub) : [];
-  const accent = def.theme.colors.primary;
-  const notice = opts.notice
-    ? `<p style="margin:0 0 16px;padding:12px 14px;border-left:4px solid ${accent};background:#f9fafb;border-radius:6px">${esc(opts.notice)}</p>`
-    : "";
-  const until = opts.manage?.editUntil ? new Intl.DateTimeFormat(opts.lang === "de" || !opts.lang ? "de-DE" : "en-GB", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(opts.manage.editUntil) : null;
-  const canCancel = opts.manage?.cancel ?? true;
-  const [lead, linkText, tail] = until ? [L.editLead, canCancel ? L.editOrCancelLink : L.editLink, L.editTail(until)] : [L.cancelLead, L.cancelLink, L.cancelTail];
-  const manage = opts.manageUrl
-    ? `<p style="margin:16px 0 0;color:#4b5563;font-size:13px">${esc(lead)} <a href="${esc(opts.manageUrl)}" style="color:${accent}">${esc(linkText)}</a> ${esc(tail)}</p>`
-    : "";
-  const ticket = opts.ticket
-    ? `<div style="margin:20px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px;text-align:center"><p style="margin:0 0 8px;font-weight:600">${esc(L.ticket)}</p><img src="cid:ticket-qr" width="200" height="200" alt="QR-Code ${esc(opts.ticket.code)}" style="display:block;margin:0 auto"><p style="margin:8px 0 0;font-family:monospace;font-size:18px;letter-spacing:2px">${esc(opts.ticket.code)}</p><p style="margin:6px 0 0;color:#6b7280;font-size:13px">${esc(L.ticketHint)}</p></div>`
-    : "";
-  const pay = opts.payment
-    ? `<div style="margin:20px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px"><p style="margin:0 0 8px;font-weight:600">Zu zahlen: ${esc(opts.payment.amount)}</p>${answersTable(opts.payment.lines)}<p style="margin:8px 0 0"><a href="${esc(opts.payment.url)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:${accent};color:#fff;font-weight:600;text-decoration:none">Jetzt bezahlen</a></p><p style="margin:8px 0 0;color:#6b7280;font-size:13px">Online oder per Überweisung – je nachdem, was angeboten wird.</p></div>`
-    : "";
-  const cal = opts.ics ? `<p style="margin:12px 0 0;color:#4b5563;font-size:13px">${esc(L.calendar)}</p>` : "";
-  const sepa = sepaBlocks(def, sub, opts.lang ?? "de");
-  const results = opts.resultsUrl ? `<p style="margin:16px 0 0"><a href="${esc(opts.resultsUrl)}" style="color:${accent};font-weight:600">${esc(L.results)}</a></p>` : "";
-  const html = layout(
-    accent,
-    subject,
-`${notice}${markdownToHtml(body)}${pay}${sepa.html}${ticket}${rows.length ? `<p style="margin:16px 0 4px;font-weight:600">${esc(L.yourAnswers)}</p>${answersTable(rows)}` : ""}${results}${cal}${manage}`,
-    esc(L.footer(def.title)),
-  );
-  const text = [
-    ...(opts.notice ? [opts.notice, ""] : []),
-    markdownToText(body),
-    ...(rows.length ? ["", `${L.yourAnswers}:`, ...rows.map((r) => `${r.label}: ${r.value}`)] : []),
-    ...(opts.payment ? ["", `Zu zahlen: ${opts.payment.amount}`, ...opts.payment.lines.map((l) => `${l.label}: ${l.value}`), `Jetzt bezahlen: ${opts.payment.url}`] : []),
-    ...(opts.ticket ? ["", `${L.ticket}: ${opts.ticket.code}`] : []),
-    ...(opts.resultsUrl ? ["", `${L.results}: ${opts.resultsUrl}`] : []),
-    ...(sepa.text ? [sepa.text] : []),
-    ...(opts.manageUrl ? ["", `${linkText}: ${opts.manageUrl}`] : []),
-  ].join("\n");
-  return {
-    to: opts.to,
-    subject,
-    text,
-    html,
-    ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
-    ...(opts.ics || opts.ticket
-      ? {
-          attachments: [
-            ...(opts.ics ? [{ filename: "termin.ics", content: opts.ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] : []),
-            ...(opts.ticket ? [{ filename: "ticket.gif", content: opts.ticket.gifBase64, contentType: "image/gif", encoding: "base64" as const, cid: "ticket-qr" }] : []),
-          ],
-        }
-      : {}),
-  };
+  return withLanguage(opts.lang ?? opts.def.settings.language, () => {
+    const L = mailTexts(opts.lang ?? opts.def.settings.language);
+    const { def, sub } = opts;
+    const idx = indexForm(def);
+    const subject = renderTemplate(opts.subject, idx, ctx(sub));
+    const body = renderTemplate(opts.body, idx, ctx(sub));
+    const rows = opts.includeAnswers ? answerRows(def, sub) : [];
+    const accent = def.theme.colors.primary;
+    const notice = opts.notice
+      ? `<p style="margin:0 0 16px;padding:12px 14px;border-left:4px solid ${accent};background:#f9fafb;border-radius:6px">${esc(opts.notice)}</p>`
+      : "";
+    const until = opts.manage?.editUntil ? new Intl.DateTimeFormat(uiRegion(), { dateStyle: "long", timeZone: "Europe/Berlin" }).format(opts.manage.editUntil) : null;
+    const canCancel = opts.manage?.cancel ?? true;
+    const [lead, linkText, tail] = until ? [L.editLead, canCancel ? L.editOrCancelLink : L.editLink, L.editTail(until)] : [L.cancelLead, L.cancelLink, L.cancelTail];
+    const manage = opts.manageUrl
+      ? `<p style="margin:16px 0 0;color:#4b5563;font-size:13px">${esc(lead)} <a href="${esc(opts.manageUrl)}" style="color:${accent}">${esc(linkText)}</a> ${esc(tail)}</p>`
+      : "";
+    const ticket = opts.ticket
+      ? `<div style="margin:20px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px;text-align:center"><p style="margin:0 0 8px;font-weight:600">${esc(L.ticket)}</p><img src="cid:ticket-qr" width="200" height="200" alt="QR-Code ${esc(opts.ticket.code)}" style="display:block;margin:0 auto"><p style="margin:8px 0 0;font-family:monospace;font-size:18px;letter-spacing:2px">${esc(opts.ticket.code)}</p><p style="margin:6px 0 0;color:#6b7280;font-size:13px">${esc(L.ticketHint)}</p></div>`
+      : "";
+    const pay = opts.payment
+      ? `<div style="margin:20px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px"><p style="margin:0 0 8px;font-weight:600">${esc(uiText("Zu zahlen: {0}", opts.payment.amount))}</p>${answersTable(opts.payment.lines)}<p style="margin:8px 0 0"><a href="${esc(opts.payment.url)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:${accent};color:#fff;font-weight:600;text-decoration:none">${uiText("Jetzt bezahlen")}</a></p><p style="margin:8px 0 0;color:#6b7280;font-size:13px">${uiText("Online oder per Überweisung – je nachdem, was angeboten wird.")}</p></div>`
+      : "";
+    const cal = opts.ics ? `<p style="margin:12px 0 0;color:#4b5563;font-size:13px">${esc(L.calendar)}</p>` : "";
+    const sepa = sepaBlocks(def, sub, opts.lang ?? opts.def.settings.language);
+    const results = opts.resultsUrl ? `<p style="margin:16px 0 0"><a href="${esc(opts.resultsUrl)}" style="color:${accent};font-weight:600">${esc(L.results)}</a></p>` : "";
+    const html = layout(
+      accent,
+      subject,
+  `${notice}${markdownToHtml(body)}${pay}${sepa.html}${ticket}${rows.length ? `<p style="margin:16px 0 4px;font-weight:600">${esc(L.yourAnswers)}</p>${answersTable(rows)}` : ""}${results}${cal}${manage}`,
+      esc(L.footer(def.title)),
+    );
+    const text = [
+      ...(opts.notice ? [opts.notice, ""] : []),
+      markdownToText(body),
+      ...(rows.length ? ["", `${L.yourAnswers}:`, ...rows.map((r) => `${r.label}: ${r.value}`)] : []),
+      ...(opts.payment ? ["", uiText("Zu zahlen: {0}", opts.payment.amount), ...opts.payment.lines.map((l) => `${l.label}: ${l.value}`), uiText("Jetzt bezahlen: {0}", opts.payment.url)] : []),
+      ...(opts.ticket ? ["", `${L.ticket}: ${opts.ticket.code}`] : []),
+      ...(opts.resultsUrl ? ["", `${L.results}: ${opts.resultsUrl}`] : []),
+      ...(sepa.text ? [sepa.text] : []),
+      ...(opts.manageUrl ? ["", `${linkText}: ${opts.manageUrl}`] : []),
+    ].join("\n");
+    return {
+      to: opts.to,
+      subject,
+      text,
+      html,
+      ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+      ...(opts.ics || opts.ticket
+        ? {
+            attachments: [
+              ...(opts.ics ? [{ filename: "termin.ics", content: opts.ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] : []),
+              ...(opts.ticket ? [{ filename: "ticket.gif", content: opts.ticket.gifBase64, contentType: "image/gif", encoding: "base64" as const, cid: "ticket-qr" }] : []),
+            ],
+          }
+        : {}),
+    };
+  });
 }
 
 /**
@@ -249,81 +254,89 @@ export function approvalMail(opts: {
   comment?: string | null;
   url: string;
 }): MailMessage {
-  const { def, sub, kind } = opts;
-  const title = def.title;
-  const subject = {
-    request: `Freigabe erbeten: ${title}`,
-    reminder: `Erinnerung – Freigabe überfällig: ${title}`,
-    query: `Rückfrage zu deiner Antwort: ${title}`,
-    approved: `Freigegeben: ${title}`,
-    rejected: `Abgelehnt: ${title}`,
-  }[kind];
-  const toTeam = kind === "request" || kind === "reminder";
-  const lead = {
-    request: `Eine neue Antwort wartet auf deine Freigabe${opts.stepName ? ` (Schritt „${opts.stepName}“)` : ""}.`,
-    reminder: `Diese Freigabe ist überfällig${opts.dueAt ? ` (Frist: ${fmtDate(opts.dueAt)})` : ""}${opts.stepName ? ` – Schritt „${opts.stepName}“` : ""}.`,
-    query: "Zu deiner Antwort gibt es eine Rückfrage. Bitte antworte über den Link unten.",
-    approved: "Deine Antwort wurde freigegeben.",
-    rejected: "Deine Antwort wurde leider abgelehnt.",
-  }[kind];
-  const action = toTeam ? "Antwort ansehen und entscheiden" : kind === "query" ? "Rückfrage beantworten" : "";
-  const rows = toTeam ? answerRows(def, sub) : [];
-  const html = layout(
-    def.theme.colors.primary,
-    subject,
-    `<h1 style="margin:0 0 4px;font-size:20px">${esc(subject)}</h1>
-<p style="margin:0 0 16px;color:#6b7280">${esc(title)} · ${esc(fmtDate(sub.createdAt))}</p>
-<p style="margin:0 0 14px">${esc(lead)}</p>
-${opts.comment ? `<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:3px solid ${def.theme.colors.primary};background:#f9fafb;white-space:pre-wrap">${esc(opts.comment)}</blockquote>` : ""}
-${toTeam && opts.dueAt && kind === "request" ? `<p style="margin:0 0 14px;color:#4b5563">Bitte entscheide bis ${esc(fmtDate(opts.dueAt))}.</p>` : ""}
-${answersTable(rows)}
-${action ? `<p style="margin:0 0 8px"><a href="${esc(opts.url)}" style="color:${def.theme.colors.primary};font-weight:600">${esc(action)}</a></p>` : ""}`,
-    toTeam ? "Du bekommst diese Mail, weil du in diesem Formular als freigebende Person eingetragen bist." : "Diese Nachricht wurde automatisch versendet.",
-  );
-  const text = [subject, `${title} – ${fmtDate(sub.createdAt)}`, "", lead, ...(opts.comment ? ["", opts.comment] : []), "", ...rows.map((r) => `${r.label}: ${r.value}`), ...(action ? ["", `${action}: ${opts.url}`] : [])].join("\n");
-  return { to: opts.to, subject, text, html };
+  return withLanguage(opts.def.settings.language, () => {
+    const { def, sub, kind } = opts;
+    const title = def.title;
+    const subject = {
+      request: uiText("Freigabe erbeten: {0}", title),
+      reminder: uiText("Erinnerung – Freigabe überfällig: {0}", title),
+      query: uiText("Rückfrage zu deiner Antwort: {0}", title),
+      approved: uiText("Freigegeben: {0}", title),
+      rejected: uiText("Abgelehnt: {0}", title),
+    }[kind];
+    const toTeam = kind === "request" || kind === "reminder";
+    const lead = {
+      request: uiText("Eine neue Antwort wartet auf deine Freigabe{0}.", opts.stepName ? (" " + uiText("(Schritt „{0}“)", opts.stepName)) : ""),
+      reminder: uiText("Diese Freigabe ist überfällig{0}{1}.", opts.dueAt ? (" " + uiText("(Frist: {0})", fmtDate(opts.dueAt))) : "", opts.stepName ? (" " + uiText("– Schritt „{0}“", opts.stepName)) : ""),
+      query: uiText("Zu deiner Antwort gibt es eine Rückfrage. Bitte antworte über den Link unten."),
+      approved: uiText("Deine Antwort wurde freigegeben."),
+      rejected: uiText("Deine Antwort wurde leider abgelehnt."),
+    }[kind];
+    const action = toTeam ? uiText("Antwort ansehen und entscheiden") : kind === "query" ? uiText("Rückfrage beantworten") : "";
+    const rows = toTeam ? answerRows(def, sub) : [];
+    const html = layout(
+      def.theme.colors.primary,
+      subject,
+      `<h1 style="margin:0 0 4px;font-size:20px">${esc(subject)}</h1>
+  <p style="margin:0 0 16px;color:#6b7280">${esc(title)} · ${esc(fmtDate(sub.createdAt))}</p>
+  <p style="margin:0 0 14px">${esc(lead)}</p>
+  ${opts.comment ? `<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:3px solid ${def.theme.colors.primary};background:#f9fafb;white-space:pre-wrap">${esc(opts.comment)}</blockquote>` : ""}
+  ${toTeam && opts.dueAt && kind === "request" ? `<p style="margin:0 0 14px;color:#4b5563">${esc(uiText("Bitte entscheide bis {0}.", fmtDate(opts.dueAt)))}</p>` : ""}
+  ${answersTable(rows)}
+  ${action ? `<p style="margin:0 0 8px"><a href="${esc(opts.url)}" style="color:${def.theme.colors.primary};font-weight:600">${esc(action)}</a></p>` : ""}`,
+      toTeam ? uiText("Du bekommst diese Mail, weil du in diesem Formular als freigebende Person eingetragen bist.") : uiText("Diese Nachricht wurde automatisch versendet."),
+    );
+    const text = [subject, `${title} – ${fmtDate(sub.createdAt)}`, "", lead, ...(opts.comment ? ["", opts.comment] : []), "", ...rows.map((r) => `${r.label}: ${r.value}`), ...(action ? ["", `${action}: ${opts.url}`] : [])].join("\n");
+    return { to: opts.to, subject, text, html };
+  });
 }
 
 /** Zahlungseingang an die antwortende Person. */
 export function paymentReceivedMail(opts: { def: FormDefinition; to: string; amount: string; reference: string }): MailMessage {
-  const subject = `Zahlung erhalten: ${opts.def.title}`;
-  const accent = opts.def.theme.colors.primary;
-  const html = layout(
-    accent,
-    subject,
-    `<h1 style="margin:0 0 12px;font-size:20px">${esc(subject)}</h1><p style="margin:0 0 8px">Vielen Dank – wir haben ${esc(opts.amount)} erhalten.</p><p style="margin:0;color:#6b7280">Referenz: ${esc(opts.reference)}</p>`,
-    "Diese Nachricht wurde automatisch versendet.",
-  );
-  return { to: opts.to, subject, html, text: [subject, "", `Vielen Dank – wir haben ${opts.amount} erhalten.`, `Referenz: ${opts.reference}`].join("\n") };
+  return withLanguage(opts.def.settings.language, () => {
+    const subject = uiText("Zahlung erhalten: {0}", opts.def.title);
+    const accent = opts.def.theme.colors.primary;
+    const html = layout(
+      accent,
+      subject,
+      `<h1 style="margin:0 0 12px;font-size:20px">${esc(subject)}</h1><p style="margin:0 0 8px">${esc(uiText("Vielen Dank – wir haben {0} erhalten.", opts.amount))}</p><p style="margin:0;color:#6b7280">${esc(uiText("Referenz: {0}", opts.reference))}</p>`,
+      uiText("Diese Nachricht wurde automatisch versendet."),
+    );
+    return { to: opts.to, subject, html, text: [subject, "", uiText("Vielen Dank – wir haben {0} erhalten.", opts.amount), uiText("Referenz: {0}", opts.reference)].join("\n") };
+  });
 }
 
 /** Terminumfrage: Termin steht fest – an alle, die abgestimmt haben (mit Kalendereintrag). */
 export function pollDecidedMail(opts: { def: FormDefinition; to: string; lang?: string; option: string; location?: string; message?: string | null; ics?: string; resultsUrl?: string }): MailMessage {
-  const L = mailTexts(opts.lang ?? "de");
-  const subject = L.pollDecidedSubject(opts.def.title);
-  const accent = opts.def.theme.colors.primary;
-  const html = layout(
-    accent,
-    subject,
-    `<h1 style="margin:0 0 12px;font-size:20px">${esc(opts.def.title)}</h1><p style="margin:0 0 10px">${esc(L.pollDecidedLead)}</p><p style="margin:0 0 14px;padding:12px 14px;border-left:4px solid ${accent};background:#f9fafb;border-radius:6px;font-size:17px;font-weight:600">${esc(opts.option)}${opts.location ? `<br><span style="font-weight:400;color:#4b5563;font-size:14px">${esc(opts.location)}</span>` : ""}</p>${opts.message ? markdownToHtml(opts.message) : ""}${opts.ics ? `<p style="margin:12px 0 0;color:#4b5563;font-size:13px">${esc(L.calendar)}</p>` : ""}${opts.resultsUrl ? `<p style="margin:16px 0 0"><a href="${esc(opts.resultsUrl)}" style="color:${accent}">${esc(L.results)}</a></p>` : ""}`,
-    esc(L.footer(opts.def.title)),
-  );
-  const text = [subject, "", L.pollDecidedLead, opts.option, ...(opts.location ? [opts.location] : []), ...(opts.message ? ["", markdownToText(opts.message)] : []), ...(opts.resultsUrl ? ["", `${L.results}: ${opts.resultsUrl}`] : [])].join("\n");
-  return { to: opts.to, subject, html, text, ...(opts.ics ? { attachments: [{ filename: "termin.ics", content: opts.ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] } : {}) };
+  return withLanguage(opts.lang ?? opts.def.settings.language, () => {
+    const L = mailTexts(opts.lang ?? opts.def.settings.language);
+    const subject = L.pollDecidedSubject(opts.def.title);
+    const accent = opts.def.theme.colors.primary;
+    const html = layout(
+      accent,
+      subject,
+      `<h1 style="margin:0 0 12px;font-size:20px">${esc(opts.def.title)}</h1><p style="margin:0 0 10px">${esc(L.pollDecidedLead)}</p><p style="margin:0 0 14px;padding:12px 14px;border-left:4px solid ${accent};background:#f9fafb;border-radius:6px;font-size:17px;font-weight:600">${esc(opts.option)}${opts.location ? `<br><span style="font-weight:400;color:#4b5563;font-size:14px">${esc(opts.location)}</span>` : ""}</p>${opts.message ? markdownToHtml(opts.message) : ""}${opts.ics ? `<p style="margin:12px 0 0;color:#4b5563;font-size:13px">${esc(L.calendar)}</p>` : ""}${opts.resultsUrl ? `<p style="margin:16px 0 0"><a href="${esc(opts.resultsUrl)}" style="color:${accent}">${esc(L.results)}</a></p>` : ""}`,
+      esc(L.footer(opts.def.title)),
+    );
+    const text = [subject, "", L.pollDecidedLead, opts.option, ...(opts.location ? [opts.location] : []), ...(opts.message ? ["", markdownToText(opts.message)] : []), ...(opts.resultsUrl ? ["", `${L.results}: ${opts.resultsUrl}`] : [])].join("\n");
+    return { to: opts.to, subject, html, text, ...(opts.ics ? { attachments: [{ filename: "termin.ics", content: opts.ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] } : {}) };
+  });
 }
 
 /** Bestätigungscode für ein E-Mail-Feld mit „per Code bestätigen“. */
 export function emailCodeMail(opts: { def: FormDefinition; to: string; code: string; lang?: string }): MailMessage {
-  const de = (opts.lang ?? "de").startsWith("de");
-  const subject = de ? `Dein Bestätigungscode: ${opts.code}` : `Your confirmation code: ${opts.code}`;
-  const lead = de ? `Gib diesen Code im Formular „${opts.def.title}“ ein, um deine E-Mail-Adresse zu bestätigen:` : `Enter this code in the form “${opts.def.title}” to confirm your email address:`;
-  const hint = de ? "Der Code ist 15 Minuten gültig. Falls du das nicht warst, kannst du diese Nachricht ignorieren." : "The code is valid for 15 minutes. If this wasn't you, you can ignore this message.";
-  const accent = opts.def.theme.colors.primary;
-  const html = layout(
-    accent,
-    subject,
-    `<h1 style="margin:0 0 12px;font-size:20px">${esc(opts.def.title)}</h1><p style="margin:0 0 14px">${esc(lead)}</p><p style="margin:0 0 14px;font-size:30px;font-weight:700;letter-spacing:6px;font-family:ui-monospace,Menlo,Consolas,monospace">${esc(opts.code)}</p><p style="margin:0;color:#6b7280;font-size:13px">${esc(hint)}</p>`,
-    esc(mailTexts(opts.lang ?? "de").footer(opts.def.title)),
-  );
-  return { to: opts.to, subject, html, text: [lead, "", opts.code, "", hint].join("\n") };
+  return withLanguage(opts.lang ?? opts.def.settings.language, () => {
+    const de = (opts.lang ?? opts.def.settings.language).startsWith("de");
+    const subject = de ? uiText("Dein Bestätigungscode: {0}", opts.code) : uiText("Your confirmation code: {0}", opts.code);
+    const lead = de ? uiText("Gib diesen Code im Formular „{0}“ ein, um deine E-Mail-Adresse zu bestätigen:", opts.def.title) : uiText("Enter this code in the form “{0}” to confirm your email address:", opts.def.title);
+    const hint = de ? uiText("Der Code ist 15 Minuten gültig. Falls du das nicht warst, kannst du diese Nachricht ignorieren.") : uiText("The code is valid for 15 minutes. If this wasn't you, you can ignore this message.");
+    const accent = opts.def.theme.colors.primary;
+    const html = layout(
+      accent,
+      subject,
+      `<h1 style="margin:0 0 12px;font-size:20px">${esc(opts.def.title)}</h1><p style="margin:0 0 14px">${esc(lead)}</p><p style="margin:0 0 14px;font-size:30px;font-weight:700;letter-spacing:6px;font-family:ui-monospace,Menlo,Consolas,monospace">${esc(opts.code)}</p><p style="margin:0;color:#6b7280;font-size:13px">${esc(hint)}</p>`,
+      esc(mailTexts(opts.lang ?? opts.def.settings.language).footer(opts.def.title)),
+    );
+    return { to: opts.to, subject, html, text: [lead, "", opts.code, "", hint].join("\n") };
+  });
 }

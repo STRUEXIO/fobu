@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { createHash, createSign } from "node:crypto";
 import type { Config } from "../config";
 import { parseCredentials, type MsCredentials as OAuthCredentials } from "./excel";
@@ -31,7 +32,7 @@ export function googleAuthorizeUrl(env: Config, state: string, challenge: string
 }
 
 async function googleToken(env: Config, f: typeof fetch, params: Record<string, string>) {
-  if (!googleConfigured(env)) throw new AdapterError("Google-Anmeldung ist nicht eingerichtet (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).");
+  if (!googleConfigured(env)) throw new AdapterError(uiText("Google-Anmeldung ist nicht eingerichtet (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)."));
   const res = await f("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -40,8 +41,8 @@ async function googleToken(env: Config, f: typeof fetch, params: Record<string, 
   });
   if (res.status === 400 || res.status === 401) {
     const b = (await res.json().catch(() => ({}))) as { error?: string; error_description?: string };
-    if (b.error === "invalid_grant") throw new AdapterError("Die Google-Anmeldung ist abgelaufen oder wurde widerrufen – bitte im Editor neu verbinden.", 401);
-    throw new AdapterError(`Google-Anmeldung: ${b.error_description ?? b.error ?? res.status}`, res.status);
+    if (b.error === "invalid_grant") throw new AdapterError(uiText("Die Google-Anmeldung ist abgelaufen oder wurde widerrufen – bitte im Editor neu verbinden."), 401);
+    throw new AdapterError(uiText("Google-Anmeldung: {0}", b.error_description ?? b.error ?? res.status), res.status);
   }
   return (await readJson(res, "Google-Anmeldung")) as { access_token: string; refresh_token?: string; expires_in: number; scope?: string };
 }
@@ -49,8 +50,8 @@ async function googleToken(env: Config, f: typeof fetch, params: Record<string, 
 /** Rückkehr von der Google-Anmeldung: Code einlösen, Konto ermitteln. */
 export async function googleExchangeCode(env: Config, f: typeof fetch, code: string, verifier: string): Promise<OAuthCredentials> {
   const t = await googleToken(env, f, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: googleRedirectUri(env) });
-  if (!t.refresh_token) throw new AdapterError("Google hat kein Refresh-Token geliefert – bitte erneut anmelden und dem Zugriff zustimmen.");
-  if (t.scope && !t.scope.split(" ").includes("https://www.googleapis.com/auth/spreadsheets")) throw new AdapterError("Ohne Zugriff auf Google Tabellen kann Fobu nichts übertragen – bitte erneut anmelden und den Haken setzen.");
+  if (!t.refresh_token) throw new AdapterError(uiText("Google hat kein Refresh-Token geliefert – bitte erneut anmelden und dem Zugriff zustimmen."));
+  if (t.scope && !t.scope.split(" ").includes("https://www.googleapis.com/auth/spreadsheets")) throw new AdapterError(uiText("Ohne Zugriff auf Google Tabellen kann Fobu nichts übertragen – bitte erneut anmelden und den Haken setzen."));
   const me = (await readJson(await f("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: `Bearer ${t.access_token}` }, signal: AbortSignal.timeout(15_000) }), "Google-Konto")) as { email?: string };
   oauthCache.set(hash(t.refresh_token), { token: t.access_token, until: Date.now() + t.expires_in * 1000 });
   return { refreshToken: t.refresh_token, account: me.email ?? "Google-Konto" };
@@ -91,7 +92,7 @@ async function accessToken(ctx: AdapterContext): Promise<string> {
     return t.access_token;
   }
   const sa = serviceAccount(ctx.env);
-  if (!sa) throw new AdapterError(googleConfigured(ctx.env) ? "Noch nicht mit Google verbunden – im Editor „Mit Google anmelden“." : "Google-Dienstkonto ist nicht eingerichtet (GOOGLE_SERVICE_ACCOUNT_JSON).");
+  if (!sa) throw new AdapterError(googleConfigured(ctx.env) ? uiText("Noch nicht mit Google verbunden – im Editor „Mit Google anmelden“.") : uiText("Google-Dienstkonto ist nicht eingerichtet (GOOGLE_SERVICE_ACCOUNT_JSON)."));
   const hit = tokenCache.get(sa.client_email);
   if (hit && hit.until > Date.now() + 60_000) return hit.token;
   const now = Math.floor(Date.now() / 1000);
@@ -123,10 +124,10 @@ export function spreadsheetIdOf(input: string): string | null {
 /** Link zur Google-Tabelle → ID, Titel und Tabellenblätter (geführte Einrichtung). */
 export async function googleResolve(ctx: AdapterContext, link: string) {
   const id = spreadsheetIdOf(link);
-  if (!id) throw new AdapterError("Das sieht nicht nach einem Link zu einer Google-Tabelle aus (…/spreadsheets/d/…).");
+  if (!id) throw new AdapterError(uiText("Das sieht nicht nach einem Link zu einer Google-Tabelle aus (…/spreadsheets/d/…)."));
   const token = await accessToken(ctx);
   const res = await ctx.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}?fields=properties.title,sheets.properties.title`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
-  if (res.status === 403 || res.status === 404) throw new AdapterError("Die Tabelle ist mit diesem Google-Konto nicht erreichbar – Link und Freigabe prüfen.", res.status);
+  if (res.status === 403 || res.status === 404) throw new AdapterError(uiText("Die Tabelle ist mit diesem Google-Konto nicht erreichbar – Link und Freigabe prüfen."), res.status);
   const body = (await readJson(res, "Tabelle öffnen")) as { properties: { title: string }; sheets: Array<{ properties: { title: string } }> };
   return { spreadsheetId: id, name: body.properties.title, sheets: body.sheets.map((x) => x.properties.title) };
 }
@@ -134,7 +135,7 @@ export async function googleResolve(ctx: AdapterContext, link: string) {
 function target(ctx: AdapterContext) {
   const raw = ctx.config.spreadsheetId?.trim();
   const id = raw ? (spreadsheetIdOf(raw) ?? raw) : "";
-  if (!id) throw new AdapterError("Keine Tabelle angegeben.");
+  if (!id) throw new AdapterError(uiText("Keine Tabelle angegeben."));
   return { base: `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`, sheet: ctx.config.sheet?.trim() || "Antworten" };
 }
 
@@ -151,9 +152,9 @@ export const googleSheets: Adapter = {
   table: true,
   needsSecret: false,
   available(env) {
-    if (googleConfigured(env)) return { ok: true, hint: "Mit dem Google-Konto anmelden, das die Tabelle bearbeiten darf, dann den Link zur Tabelle einfügen." };
+    if (googleConfigured(env)) return { ok: true, hint: uiText("Mit dem Google-Konto anmelden, das die Tabelle bearbeiten darf, dann den Link zur Tabelle einfügen.") };
     const sa = serviceAccount(env);
-    return sa ? { ok: true, hint: `Tabelle für ${sa.client_email} als Bearbeiter freigeben.` } : { ok: false, hint: "Der Betreiber muss die Google-Anmeldung (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) oder ein Dienstkonto (GOOGLE_SERVICE_ACCOUNT_JSON) einrichten." };
+    return sa ? { ok: true, hint: uiText("Tabelle für {0} als Bearbeiter freigeben.", sa.client_email) } : { ok: false, hint: uiText("Der Betreiber muss die Google-Anmeldung (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) oder ein Dienstkonto (GOOGLE_SERVICE_ACCOUNT_JSON) einrichten.") };
   },
   async check(ctx) {
     const token = await accessToken(ctx);

@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useState } from "react";
 import { useModal } from "../lib/useModal";
 import { createPortal } from "react-dom";
@@ -15,7 +16,7 @@ export function AssetPicker({ kind, title, onPick, onClose }: { kind: AssetKind 
           <h2 id="pick-h" className="font-bold">
             {title}
           </h2>
-          <button className="icon-btn" aria-label="Schließen" autoFocus onClick={onClose}>
+          <button className="icon-btn" aria-label={uiText("Schließen")} autoFocus onClick={onClose}>
             <X size={16} />
           </button>
         </header>
@@ -40,17 +41,17 @@ export function MediaInput({ label, value, kind, onChange, onAsset }: { label: s
       {!empty && kind === "image" && <img src={value} alt="" className="max-h-24 rounded-md border border-line bg-desk object-contain p-1" />}
       <div className="flex gap-1.5">
         <button type="button" className={`${empty ? "btn-primary" : "btn-outline"} h-9 shrink-0`} onClick={() => setOpen(true)}>
-          <Library size={15} /> {empty ? "Aus Bibliothek" : "Ändern"}
+          <Library size={15} /> {empty ? uiText("Aus Bibliothek") : uiText("Ändern")}
         </button>
         {!empty && (
           <button type="button" className="btn-ghost h-9 shrink-0" onClick={() => onChange(undefined)}>
-            Entfernen
+            {uiText("Entfernen")}
           </button>
         )}
       </div>
       <details className="text-xs text-mute">
-        <summary className="cursor-pointer">{fromLibrary ? "Datei aus der Bibliothek" : "Oder Adresse (https://…) eingeben"}</summary>
-        <input className="input mt-1" aria-label={`${label}: Adresse`} placeholder="https://…" value={empty ? "" : (value ?? "")} onChange={(e) => onChange(e.target.value.trim() || undefined)} />
+        <summary className="cursor-pointer">{fromLibrary ? uiText("Datei aus der Bibliothek") : uiText("Oder Adresse (https://…) eingeben")}</summary>
+        <input className="input mt-1" aria-label={uiText("{0}: Adresse", label)} placeholder="https://…" value={empty ? "" : (value ?? "")} onChange={(e) => onChange(e.target.value.trim() || undefined)} />
       </details>
       {open && (
         <AssetPicker

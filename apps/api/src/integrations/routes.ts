@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Context, Hono } from "hono";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Automations } from "@fobu/schema";
@@ -85,7 +86,7 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
 
   const load = async (formId: string, id: string) => {
     const [i] = await db.select().from(schema.integrations).where(and(eq(schema.integrations.id, id), eq(schema.integrations.formId, formId)));
-    if (!i) throw new HttpError(404, "Verbindung nicht gefunden");
+    if (!i) throw new HttpError(404, uiText("Verbindung nicht gefunden"));
     return i;
   };
 
@@ -114,14 +115,14 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
   admin.post("/forms/:id/integrations", async (c) => {
     const form = await formFor(c, "manage");
     const body = ((await json(c)) ?? {}) as Record<string, unknown>;
-    if (!isIntegrationType(body.type)) throw new HttpError(400, "Unbekanntes Ziel");
+    if (!isIntegrationType(body.type)) throw new HttpError(400, uiText("Unbekanntes Ziel"));
     const adapter = ADAPTERS[body.type];
-    if (!adapter.available(config).ok) throw new HttpError(409, adapter.available(config).hint ?? "Auf dieser Instanz nicht eingerichtet.");
+    if (!adapter.available(config).ok) throw new HttpError(409, adapter.available(config).hint ?? uiText("Auf dieser Instanz nicht eingerichtet."));
     const cfg = cleanConfig(body.config);
     if (!cfg.mapping.length) cfg.mapping = defaultMapping(parseDefinition(form.draft), body.type);
     cfg.mapping = withIdColumn(body.type, cfg.mapping);
     const secret = str(body.secret, 500);
-    if (adapter.needsSecret && !secret) throw new HttpError(400, "Bitte den API-Schlüssel eintragen.");
+    if (adapter.needsSecret && !secret) throw new HttpError(400, uiText("Bitte den API-Schlüssel eintragen."));
     const row = { id: newId(), formId: form.id, type: body.type, name: str(body.name, 100) || adapter.label, enabled: body.enabled !== false, config: cfg, secretEnc: secret ? seal(config.SESSION_SECRET, secret) : null };
     await db.insert(schema.integrations).values(row);
     await audit(c, "integration.create", { type: "form", id: form.id, label: form.title }, { type: body.type });
@@ -178,7 +179,7 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
       .where(and(eq(schema.submissions.formId, form.id), realSubmission(), scope === "all" ? pending : undefined))
       .orderBy(scope === "all" ? schema.submissions.createdAt : desc(schema.submissions.createdAt))
       .limit(scope === "all" ? 5000 : 1);
-    if (!subs.length) throw new HttpError(409, scope === "all" ? "Alle Antworten sind bereits übertragen." : "Noch keine Antworten zum Übertragen.");
+    if (!subs.length) throw new HttpError(409, scope === "all" ? uiText("Alle Antworten sind bereits übertragen.") : uiText("Noch keine Antworten zum Übertragen."));
     await db.insert(schema.jobs).values(subs.map((s) => ({ id: newId(), type: "integration", payload: { type: "integration", formId: form.id, submissionId: s.id, integrationId: i.id } })));
     await audit(c, "integration.send", { type: "form", id: form.id, label: form.title }, { integration: i.id, scope, count: subs.length });
     return c.json({ ok: true, queued: subs.length });
@@ -190,8 +191,8 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
   admin.post("/forms/:id/integrations/:iid/microsoft/start", async (c) => {
     const form = await formFor(c, "manage");
     const i = await load(form.id, c.req.param("iid"));
-    if (i.type !== "excel") throw new HttpError(400, "Nur für Excel-Verbindungen.");
-    if (!msConfigured(config)) throw new HttpError(409, "Microsoft-Anbindung ist auf dieser Instanz nicht eingerichtet.");
+    if (i.type !== "excel") throw new HttpError(400, uiText("Nur für Excel-Verbindungen."));
+    if (!msConfigured(config)) throw new HttpError(409, uiText("Microsoft-Anbindung ist auf dieser Instanz nicht eingerichtet."));
     const { verifier, challenge } = pkce();
     const state = seal(config.SESSION_SECRET, JSON.stringify({ iid: i.id, formId: form.id, uid: c.get("user").id, v: verifier, exp: Date.now() + 10 * 60_000 }));
     return c.json({ url: msAuthorizeUrl(config, state, challenge) });
@@ -204,9 +205,9 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
     try {
       st = JSON.parse(open(config.SESSION_SECRET, q.state ?? ""));
     } catch {
-      throw new HttpError(400, "Ungültige Rückkehr von Microsoft – bitte erneut anmelden.");
+      throw new HttpError(400, uiText("Ungültige Rückkehr von Microsoft – bitte erneut anmelden."));
     }
-    if (st.exp < Date.now() || st.uid !== c.get("user").id) throw new HttpError(400, "Die Anmeldung ist abgelaufen – bitte erneut starten.");
+    if (st.exp < Date.now() || st.uid !== c.get("user").id) throw new HttpError(400, uiText("Die Anmeldung ist abgelaufen – bitte erneut starten."));
     const back = (status: string) => c.redirect(`${config.PUBLIC_BASE_URL.replace(/\/$/, "")}/app/forms/${st.formId}?verbinden=1&microsoft=${status}`);
     if (q.error || !q.code) return back(q.error === "access_denied" ? "abgelehnt" : "fehler");
     // Rechte erneut prüfen: Formular verwalten.
@@ -223,8 +224,8 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
   admin.post("/forms/:id/integrations/:iid/google/start", async (c) => {
     const form = await formFor(c, "manage");
     const i = await load(form.id, c.req.param("iid"));
-    if (i.type !== "google_sheets") throw new HttpError(400, "Nur für Google-Sheets-Verbindungen.");
-    if (!googleConfigured(config)) throw new HttpError(409, "Google-Anmeldung ist auf dieser Instanz nicht eingerichtet.");
+    if (i.type !== "google_sheets") throw new HttpError(400, uiText("Nur für Google-Sheets-Verbindungen."));
+    if (!googleConfigured(config)) throw new HttpError(409, uiText("Google-Anmeldung ist auf dieser Instanz nicht eingerichtet."));
     const { verifier, challenge } = pkce();
     const state = seal(config.SESSION_SECRET, JSON.stringify({ iid: i.id, formId: form.id, uid: c.get("user").id, v: verifier, exp: Date.now() + 10 * 60_000 }));
     return c.json({ url: googleAuthorizeUrl(config, state, challenge) });
@@ -236,9 +237,9 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
     try {
       st = JSON.parse(open(config.SESSION_SECRET, q.state ?? ""));
     } catch {
-      throw new HttpError(400, "Ungültige Rückkehr von Google – bitte erneut anmelden.");
+      throw new HttpError(400, uiText("Ungültige Rückkehr von Google – bitte erneut anmelden."));
     }
-    if (st.exp < Date.now() || st.uid !== c.get("user").id) throw new HttpError(400, "Die Anmeldung ist abgelaufen – bitte erneut starten.");
+    if (st.exp < Date.now() || st.uid !== c.get("user").id) throw new HttpError(400, uiText("Die Anmeldung ist abgelaufen – bitte erneut starten."));
     const back = (status: string) => c.redirect(`${config.PUBLIC_BASE_URL.replace(/\/$/, "")}/app/forms/${st.formId}?verbinden=1&google=${status}`);
     if (q.error || !q.code) return back(q.error === "access_denied" ? "abgelehnt" : "fehler");
     const form = await formFor(c, "manage", st.formId);
@@ -260,12 +261,12 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
     const form = await formFor(c, "manage");
     const i = await load(form.id, c.req.param("iid"));
     const link = str(((await json(c)) as { url?: unknown })?.url, 2000);
-    if (i.type !== "google_sheets" || !link) throw new HttpError(400, "Bitte den Link zur Google-Tabelle einfügen.");
+    if (i.type !== "google_sheets" || !link) throw new HttpError(400, uiText("Bitte den Link zur Google-Tabelle einfügen."));
     const secret = i.secretEnc ? open(config.SESSION_SECRET, i.secretEnc) : null;
     try {
       return c.json(await googleResolve({ config: i.config as IntegrationConfig, secret, env: config, fetch: d.fetch ?? fetch }, link));
     } catch (e) {
-      throw new HttpError(409, e instanceof Error ? e.message : "Tabelle nicht gefunden.");
+      throw new HttpError(409, e instanceof Error ? e.message : uiText("Tabelle nicht gefunden."));
     }
   });
 
@@ -274,12 +275,12 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
     const form = await formFor(c, "manage");
     const i = await load(form.id, c.req.param("iid"));
     const link = str(((await json(c)) as { url?: unknown })?.url, 2000);
-    if (i.type !== "excel" || !link || !/^https:\/\//.test(link)) throw new HttpError(400, "Bitte den Link zur Excel-Datei einfügen (Teilen › Link kopieren).");
+    if (i.type !== "excel" || !link || !/^https:\/\//.test(link)) throw new HttpError(400, uiText("Bitte den Link zur Excel-Datei einfügen (Teilen › Link kopieren)."));
     const secret = i.secretEnc ? open(config.SESSION_SECRET, i.secretEnc) : null;
     try {
       return c.json(await msResolveFile({ config: i.config as IntegrationConfig, secret, env: config, fetch: d.fetch ?? fetch }, link));
     } catch (e) {
-      throw new HttpError(409, e instanceof Error ? e.message : "Datei nicht gefunden.");
+      throw new HttpError(409, e instanceof Error ? e.message : uiText("Datei nicht gefunden."));
     }
   });
 
@@ -305,9 +306,9 @@ export function registerIntegrationRoutes(admin: Hono<Env>, d: Deps) {
     const [w] = await db.select().from(schema.webhookDeliveries).where(and(eq(schema.webhookDeliveries.id, did), eq(schema.webhookDeliveries.formId, form.id)));
     const [n] = w ? [] : await db.select().from(schema.integrationDeliveries).where(and(eq(schema.integrationDeliveries.id, did), eq(schema.integrationDeliveries.formId, form.id)));
     const submissionId = w?.submissionId ?? n?.submissionId;
-    if (!submissionId) throw new HttpError(409, "Diese Zustellung lässt sich nicht wiederholen (Test oder gelöschte Antwort).");
+    if (!submissionId) throw new HttpError(409, uiText("Diese Zustellung lässt sich nicht wiederholen (Test oder gelöschte Antwort)."));
     const [exists] = await db.select({ id: schema.submissions.id }).from(schema.submissions).where(inArray(schema.submissions.id, [submissionId]));
-    if (!exists) throw new HttpError(409, "Die Antwort wurde inzwischen gelöscht.");
+    if (!exists) throw new HttpError(409, uiText("Die Antwort wurde inzwischen gelöscht."));
     const payload = w
       ? { type: "webhook" as const, formId: form.id, submissionId, webhookId: w.webhookId, event: w.event as "submission.created" }
       : { type: "integration" as const, formId: form.id, submissionId, integrationId: n!.integrationId };

@@ -4,7 +4,7 @@
 
 ## Read a page of responses
 
-Under **Administration → API-Schlüssel** create a read-only key for the script. Store it when displayed and inject it as `FOBU_TOKEN` using your secret manager. `FOBU_URL` and `FORM_ID` below are shell variables for the example. Take the form ID from the first request. Use a disposable form with synthetic data.
+Under **Administration → API keys** create a read-only key for the script. Store it when displayed and inject it as `FOBU_TOKEN` using your secret manager. `FOBU_URL` and `FORM_ID` below are shell variables for the example. Take the form ID from the first request. Use a disposable form with synthetic data.
 
 ```sh
 FOBU_URL=https://forms.example.org

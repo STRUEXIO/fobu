@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { formatAnswer, indexForm } from "@fobu/engine";
 import { type Db, schema } from "./db/client";
@@ -144,7 +145,7 @@ export async function privacyExport(db: Db, workspaceId: string, rawEmail: strin
       out.push({
         formular: form.title,
         eingereichtAm: sub.createdAt,
-        hinweis: "Angaben einer anderen Person über dich – nur die Einträge, in denen deine Adresse vorkommt.",
+        hinweis: uiText("Angaben einer anderen Person über dich – nur die Einträge, in denen deine Adresse vorkommt."),
         angaben: Object.entries(loc.entries).flatMap(([fid, idxs]) => {
           const f = fields.find((x) => x.id === fid);
           const list = (sub.answers as Record<string, unknown>)[fid] as unknown[];

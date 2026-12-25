@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/standaloneLanguage";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Theme } from "@fobu/schema";
 import type { CountRow, FieldSummary } from "@fobu/engine";
@@ -20,7 +21,7 @@ interface Results {
 }
 
 const pct = (n: number) => `${Math.round(n * 100)} %`;
-const de = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+const de = (n: number) => n.toLocaleString(uiRegion(), { maximumFractionDigits: 1 });
 const dmy = (d: string) => d.split("-").reverse().join(".");
 
 function Bars({ rows }: { rows: CountRow[] }) {
@@ -58,7 +59,7 @@ function Columns({ rows, tone }: { rows: CountRow[]; tone?: (id: string) => stri
         ))}
       </div>
       <table class="fr-sr">
-        <caption>Verteilung</caption>
+        <caption>{uiText("Verteilung")}</caption>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
@@ -74,7 +75,7 @@ function Columns({ rows, tone }: { rows: CountRow[]; tone?: (id: string) => stri
   );
 }
 
-export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", decided: "Festgelegt", yes: "Passt", maybe: "Wenn nötig" } }: { f: FieldSummary; bare?: boolean; decided?: string; labels?: { best: string; decided: string; yes: string; maybe: string } }) {
+export function Card({ f, bare, decided, labels = { best: uiText("Meiste Zusagen"), decided: uiText("Festgelegt"), yes: uiText("Passt"), maybe: uiText("Wenn nötig") } }: { f: FieldSummary; bare?: boolean; decided?: string; labels?: { best: string; decided: string; yes: string; maybe: string } }) {
   let body;
   switch (f.kind) {
     case "poll": {
@@ -111,10 +112,10 @@ export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", deci
       body = (
         <>
           <p class="fr-big">
-            <strong>{f.score === null ? "–" : f.score > 0 ? `+${f.score}` : f.score}</strong> <span>Net Promoter Score</span>
+            <strong>{f.score === null ? "–" : f.score > 0 ? `+${f.score}` : f.score}</strong> <span>{uiText("Net Promoter Score")}</span>
           </p>
           <p class="fr-muted">
-            {pct(f.promoters / f.answered)} Promotoren · {pct(f.passives / f.answered)} neutral · {pct(f.detractors / f.answered)} Kritiker
+            {pct(f.promoters / f.answered)} {uiText("Promotoren ·")} {pct(f.passives / f.answered)} {uiText("neutral ·")} {pct(f.detractors / f.answered)} {uiText("Kritiker")}
           </p>
           <Columns rows={f.rows} tone={(id) => (Number(id) <= 6 ? "is-low" : Number(id) <= 8 ? "is-mid" : "")} />
         </>
@@ -125,7 +126,7 @@ export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", deci
         <>
           {f.stats && (
             <p class="fr-big">
-              <strong>Ø {de(f.stats.mean)}</strong> <span>von {f.rows.at(-1)?.label}</span>
+              <strong>Ø {de(f.stats.mean)}</strong> <span>{uiText("von")} {f.rows.at(-1)?.label}</span>
             </p>
           )}
           <Columns rows={f.rows} />
@@ -137,7 +138,7 @@ export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", deci
         <>
           {f.stats && (
             <p class="fr-big">
-              <strong>Ø {de(f.stats.mean)}</strong> <span>Median {de(f.stats.median)}</span>
+              <strong>Ø {de(f.stats.mean)}</strong> <span>{uiText("Median")} {de(f.stats.median)}</span>
             </p>
           )}
           <Bars rows={f.buckets} />
@@ -180,7 +181,7 @@ export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", deci
           {f.rows.map((r) => (
             <li key={r.id}>
               <span>{r.label}</span>
-              <span class="fr-muted">Ø Platz {r.meanPosition === null ? "–" : de(r.meanPosition)}</span>
+              <span class="fr-muted">{uiText("Ø Platz")} {r.meanPosition === null ? "–" : de(r.meanPosition)}</span>
             </li>
           ))}
         </ol>
@@ -196,7 +197,7 @@ export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", deci
           ))}
         </ul>
       ) : (
-        <p class="fr-muted">Noch keine häufigen Begriffe.</p>
+        <p class="fr-muted">{uiText("Noch keine häufigen Begriffe.")}</p>
       );
       break;
     default:
@@ -206,7 +207,7 @@ export function Card({ f, bare, decided, labels = { best: "Meiste Zusagen", deci
   return (
     <section class="fr-card" aria-labelledby={`fr-${f.fieldId}`}>
       <h2 id={`fr-${f.fieldId}`}>{plain(f.label)}</h2>
-      <p class="fr-muted">{f.answered} Antworten</p>
+      <p class="fr-muted">{f.answered} {uiText("Antworten")}</p>
       {body}
     </section>
   );
@@ -236,12 +237,12 @@ export function ResultsView({ token }: { token: string }) {
     void load();
   }, [token]);
   useEffect(() => {
-    if (data) document.title = `Ergebnisse: ${data.title}`;
+    if (data) document.title = uiText("Ergebnisse: {0}", data.title);
   }, [data]);
 
   const vars = useMemo(() => (data ? themeToCssVars(data.theme) : {}), [data]);
 
-  if (error) return <MessageView title="Ergebnisse nicht gefunden" body="Der Link ist ungültig, abgelaufen oder wurde zurückgezogen." />;
+  if (error) return <MessageView title={uiText("Ergebnisse nicht gefunden")} body="Der Link ist ungültig, abgelaufen oder wurde zurückgezogen." />;
   if (locked)
     return (
       <PasswordGate
@@ -262,24 +263,24 @@ export function ResultsView({ token }: { token: string }) {
     );
   if (!data) return <div class="fb-loading" aria-busy="true" />;
 
-  const period = data.period.from || data.period.to ? `${data.period.from ? dmy(data.period.from) : "Beginn"} – ${data.period.to ? dmy(data.period.to) : "heute"}` : "Gesamter Zeitraum";
-  const stand = new Date(data.generatedAt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+  const period = data.period.from || data.period.to ? `${data.period.from ? dmy(data.period.from) : uiText("Beginn")} – ${data.period.to ? dmy(data.period.to) : uiText("heute")}` : uiText("Gesamter Zeitraum");
+  const stand = new Date(data.generatedAt).toLocaleString(uiRegion(), { dateStyle: "medium", timeStyle: "short" });
 
   return (
     <div class="fb-root fr-root" style={vars}>
       <div class="fr-main">
         <header class="fr-header">
-          <p class="fr-muted">Ergebnisse</p>
+          <p class="fr-muted">{uiText("Ergebnisse")}</p>
           <h1>{plain(data.title)}</h1>
           <p class="fr-meta">
-            <strong>{data.total}</strong> Antworten · {period} · Stand {stand}
+            <strong>{data.total}</strong> {uiText("Antworten ·")} {period} {uiText("· Stand")} {stand}
           </p>
           <button type="button" class="fb-btn fb-btn--ghost fr-print" onClick={() => window.print()}>
-            Drucken / PDF
+            {uiText("Drucken / PDF")}
           </button>
         </header>
         {data.tooFew ? (
-          <p class="fr-card">Ergebnisse werden ab {data.minResponses} Antworten angezeigt – so bleiben einzelne Personen geschützt.</p>
+          <p class="fr-card">{uiText("Ergebnisse werden ab")} {data.minResponses} {uiText("Antworten angezeigt – so bleiben einzelne Personen geschützt.")}</p>
         ) : (
           <div class="fr-grid">
             {data.fields?.map((f) => (
@@ -287,7 +288,7 @@ export function ResultsView({ token }: { token: string }) {
             ))}
           </div>
         )}
-        <p class="fr-foot">Zusammengefasste Ergebnisse ohne Einzelantworten · erstellt mit Fobu</p>
+        <p class="fr-foot">{uiText("Zusammengefasste Ergebnisse ohne Einzelantworten · erstellt mit Fobu")}</p>
       </div>
     </div>
   );

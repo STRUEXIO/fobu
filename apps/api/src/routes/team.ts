@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Hono } from "hono";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -15,7 +16,7 @@ import { type Env, type RouteCtx, json } from "./shared";
 
 /** Nur Administrator*innen (keine API-Schlüssel). */
 export const ownerOnly = (u: SessionUser) => {
-  if (u.role !== "admin" || u.cap) throw new HttpError(403, "Nur Administratoren dürfen das.");
+  if (u.role !== "admin" || u.cap) throw new HttpError(403, uiText("Nur Administratoren dürfen das."));
 };
 
 /** Administration: Benutzer, Gruppen, Protokoll, System & Datenschutz, API-Schlüssel, Team & Konto. */
@@ -65,17 +66,17 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const body = z
       .object({ name: z.string().trim().max(200).optional(), role: Role.optional(), disabled: z.boolean().optional(), groupIds: z.array(z.string().max(64)).max(100).optional() })
       .safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const [m] = await db
       .select()
       .from(schema.memberships)
       .where(and(eq(schema.memberships.workspaceId, user.workspaceId), eq(schema.memberships.userId, target)))
       .limit(1);
-    if (!m) throw new HttpError(404, "Benutzer nicht gefunden");
+    if (!m) throw new HttpError(404, uiText("Benutzer nicht gefunden"));
     const d = body.data;
     if ((d.role === "member" || d.disabled) && m.role === "admin" && (await otherOwners(user.workspaceId, target)) === 0)
-      throw new HttpError(409, "Es muss mindestens einen aktiven Administrator geben.");
-    if (d.disabled && target === user.id) throw new HttpError(409, "Du kannst dich nicht selbst deaktivieren.");
+      throw new HttpError(409, uiText("Es muss mindestens einen aktiven Administrator geben."));
+    if (d.disabled && target === user.id) throw new HttpError(409, uiText("Du kannst dich nicht selbst deaktivieren."));
     if (d.name !== undefined) await db.update(schema.users).set({ name: d.name }).where(eq(schema.users.id, target));
     if (d.role)
       await db
@@ -109,7 +110,7 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))
       .where(and(eq(schema.users.id, c.req.param("uid")), eq(schema.memberships.workspaceId, user.workspaceId)))
       .limit(1);
-    if (!u) throw new HttpError(404, "Benutzer nicht gefunden");
+    if (!u) throw new HttpError(404, uiText("Benutzer nicht gefunden"));
     const token = randomBytes(24).toString("base64url");
     await db.insert(schema.passwordResets).values({ id: sha256(token), userId: u.id, expiresAt: new Date(Date.now() + 864e5) });
     const url = `${config.PUBLIC_BASE_URL}/app/passwort#${token}`;
@@ -117,9 +118,9 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     if (mailer?.configured && ((await json(c)) as { mail?: boolean })?.mail) {
       await mailer.send({
         to: u.email,
-        subject: "Fobu: Neues Passwort festlegen",
-        text: `Hallo,\n\nüber diesen Link legst du ein neues Passwort fest (24 Stunden gültig):\n${url}`,
-        html: `<p>Hallo,</p><p><a href="${url}">Neues Passwort festlegen</a> (24 Stunden gültig)</p>`,
+        subject: uiText("Fobu: Neues Passwort festlegen"),
+        text: uiText("Hallo,\n\nüber diesen Link legst du ein neues Passwort fest (24 Stunden gültig):\n{0}", url),
+        html: `<p>${uiText("Hallo,")}</p><p><a href="${url}">${uiText("Neues Passwort festlegen")}</a> ${uiText("(24 Stunden gültig)")}</p>`,
       });
       mailed = true;
     }
@@ -149,12 +150,12 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const user = c.get("user");
     ownerOnly(user);
     const body = z.object({ name: z.string().trim().min(1).max(120), description: z.string().trim().max(500).optional() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Name fehlt");
+    if (!body.success) throw new HttpError(400, uiText("Name fehlt"));
     const row = { id: newId(), workspaceId: user.workspaceId, name: body.data.name, description: body.data.description ?? null };
     try {
       await db.insert(schema.groups).values(row);
     } catch {
-      throw new HttpError(409, "Eine Gruppe mit diesem Namen gibt es schon.");
+      throw new HttpError(409, uiText("Eine Gruppe mit diesem Namen gibt es schon."));
     }
     await audit(c, "group.create", { type: "group", id: row.id, label: row.name });
     return c.json(row, 201);
@@ -167,11 +168,11 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .select()
       .from(schema.groups)
       .where(and(eq(schema.groups.id, c.req.param("gid")), eq(schema.groups.workspaceId, user.workspaceId)));
-    if (!g) throw new HttpError(404, "Gruppe nicht gefunden");
+    if (!g) throw new HttpError(404, uiText("Gruppe nicht gefunden"));
     const body = z
       .object({ name: z.string().trim().min(1).max(120).optional(), description: z.string().trim().max(500).optional(), memberIds: z.array(z.string().max(64)).max(1000).optional() })
       .safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     if (body.data.name || body.data.description !== undefined)
       await db
         .update(schema.groups)
@@ -194,7 +195,7 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .select()
       .from(schema.groups)
       .where(and(eq(schema.groups.id, c.req.param("gid")), eq(schema.groups.workspaceId, user.workspaceId)));
-    if (!g) throw new HttpError(404, "Gruppe nicht gefunden");
+    if (!g) throw new HttpError(404, uiText("Gruppe nicht gefunden"));
     await db.delete(schema.grants).where(and(eq(schema.grants.subjectType, "group"), eq(schema.grants.subjectId, g.id)));
     await db.delete(schema.groups).where(eq(schema.groups.id, g.id));
     await audit(c, "group.delete", { type: "group", id: g.id, label: g.name });
@@ -235,30 +236,30 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
 
   admin.post("/system/jobs/:jid/retry", async (c) => {
     ownerOnly(c.get("user"));
-    if (!(await retryJob(db, c.req.param("jid")))) throw new HttpError(404, "Kein fehlgeschlagener Job mit dieser ID");
+    if (!(await retryJob(db, c.req.param("jid")))) throw new HttpError(404, uiText("Kein fehlgeschlagener Job mit dieser ID"));
     return c.json({ ok: true });
   });
 
   admin.post("/system/test-mail", rateLimit({ perMinute: 5, key: ipKey }), async (c) => {
     const user = c.get("user");
     ownerOnly(user);
-    if (!mailer?.configured) throw new HttpError(409, "Kein SMTP eingerichtet.");
+    if (!mailer?.configured) throw new HttpError(409, uiText("Kein SMTP eingerichtet."));
     try {
       await mailer.send({
         to: user.email,
-        subject: "Fobu: Test-E-Mail",
-        text: "Wenn du das liest, funktioniert der E-Mail-Versand.",
-        html: "<p>Wenn du das liest, funktioniert der E-Mail-Versand.</p>",
+        subject: uiText("Fobu: Test-E-Mail"),
+        text: uiText("Wenn du das liest, funktioniert der E-Mail-Versand."),
+        html: `<p>${uiText("Wenn du das liest, funktioniert der E-Mail-Versand.")}</p>`,
       });
     } catch (e) {
-      throw new HttpError(502, `Versand fehlgeschlagen: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`);
+      throw new HttpError(502, uiText("Versand fehlgeschlagen: {0}", e instanceof Error ? e.message.slice(0, 200) : String(e)));
     }
     return c.json({ ok: true, to: user.email });
   });
 
   const privacyEmail = (raw: unknown) => {
     const e = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new HttpError(400, "Bitte eine gültige E-Mail-Adresse angeben.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new HttpError(400, uiText("Bitte eine gültige E-Mail-Adresse angeben."));
     return e;
   };
 
@@ -286,7 +287,7 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     ownerOnly(user);
     const body = (await json(c)) as { email?: unknown; confirm?: unknown };
     const email = privacyEmail(body.email);
-    if (body.confirm !== email) throw new HttpError(400, "Zur Bestätigung die E-Mail-Adresse noch einmal angeben.");
+    if (body.confirm !== email) throw new HttpError(400, uiText("Zur Bestätigung die E-Mail-Adresse noch einmal angeben."));
     await audit(c, "privacy.delete", { type: "person", label: email });
     return c.json({ ok: true, ...(await privacyDelete(db, user.workspaceId, email, (k) => storage.remove(k))) });
   });
@@ -315,7 +316,7 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const user = c.get("user");
     ownerOnly(user);
     const body = z.object({ name: z.string().trim().min(1).max(100), scope: z.enum(["read", "write"]).default("read") }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Name angeben");
+    if (!body.success) throw new HttpError(400, uiText("Name angeben"));
     const k = newApiKey();
     const id = newId();
     await db.insert(schema.apiKeys).values({ id, workspaceId: user.workspaceId, name: body.data.name, prefix: k.prefix, keyHash: k.hash, scope: body.data.scope, createdBy: user.id });
@@ -358,9 +359,9 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const body = z
       .object({ email: z.string().trim().toLowerCase().email(), role: Role.default("member"), rootLevel: z.enum(LEVELS).nullish(), groupIds: z.array(z.string().max(64)).max(50).default([]) })
       .safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Gültige E-Mail-Adresse angeben");
+    if (!body.success) throw new HttpError(400, uiText("Gültige E-Mail-Adresse angeben"));
     const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, body.data.email)).limit(1);
-    if (exists) throw new HttpError(409, "Diese Person hat schon ein Konto.");
+    if (exists) throw new HttpError(409, uiText("Diese Person hat schon ein Konto."));
     const token = randomBytes(24).toString("base64url");
     await db.insert(schema.invitations).values({
       id: sha256(token),
@@ -378,9 +379,9 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     if (mailer?.configured) {
       await mailer.send({
         to: body.data.email,
-        subject: "Einladung zu Fobu",
-        text: `Hallo,\n\n${user.name || user.email} lädt dich ein, gemeinsam Formulare in Fobu zu bearbeiten.\n\nKonto anlegen: ${inviteUrl}\n\nDer Link gilt 7 Tage.`,
-        html: `<p>Hallo,</p><p>${(user.name || user.email).replace(/[<>&]/g, "")} lädt dich ein, gemeinsam Formulare in Fobu zu bearbeiten.</p><p><a href="${inviteUrl}">Konto anlegen</a></p><p style="color:#6b7280">Der Link gilt 7 Tage.</p>`,
+        subject: uiText("Einladung zu Fobu"),
+        text: uiText("Hallo,\n\n{0} lädt dich ein, gemeinsam Formulare in Fobu zu bearbeiten.\n\nKonto anlegen: {1}\n\nDer Link gilt 7 Tage.", user.name || user.email, inviteUrl),
+        html: `<p>${uiText("Hallo,")}</p><p>${(user.name || user.email).replace(/[<>&]/g, "")} ${uiText("lädt dich ein, gemeinsam Formulare in Fobu zu bearbeiten.")}</p><p><a href="${inviteUrl}">${uiText("Konto anlegen")}</a></p><p style="color:#6b7280">${uiText("Der Link gilt 7 Tage.")}</p>`,
       });
       mailed = true;
     }
@@ -406,9 +407,9 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const user = c.get("user");
     ownerOnly(user);
     const body = z.object({ role: Role }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Rolle");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Rolle"));
     const target = c.req.param("userId");
-    if (body.data.role !== "admin" && (await otherOwners(user.workspaceId, target)) === 0) throw new HttpError(409, "Es muss mindestens einen Administrator geben.");
+    if (body.data.role !== "admin" && (await otherOwners(user.workspaceId, target)) === 0) throw new HttpError(409, uiText("Es muss mindestens einen Administrator geben."));
     await db
       .update(schema.memberships)
       .set({ role: body.data.role })
@@ -421,13 +422,13 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const user = c.get("user");
     ownerOnly(user);
     const target = c.req.param("userId");
-    if (target === user.id) throw new HttpError(409, "Du kannst dich nicht selbst entfernen.");
+    if (target === user.id) throw new HttpError(409, uiText("Du kannst dich nicht selbst entfernen."));
     const [m] = await db
       .select()
       .from(schema.memberships)
       .where(and(eq(schema.memberships.workspaceId, user.workspaceId), eq(schema.memberships.userId, target)))
       .limit(1);
-    if (!m) throw new HttpError(404, "Nicht im Team");
+    if (!m) throw new HttpError(404, uiText("Nicht im Team"));
     // Konten gehören genau zu einem Arbeitsbereich – Entfernen löscht das Konto samt Sitzungen.
     const [gone] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, target));
     await db.delete(schema.grants).where(and(eq(schema.grants.subjectType, "user"), eq(schema.grants.subjectId, target)));
@@ -438,10 +439,10 @@ export function registerTeamRoutes(admin: Hono<Env>, ctx: RouteCtx) {
 
   admin.post("/me/password", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
     const user = c.get("user");
-    const body = z.object({ current: z.string().min(1), next: z.string().min(10, "Das neue Passwort braucht mindestens 10 Zeichen").max(500) }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    const body = z.object({ current: z.string().min(1), next: z.string().min(10, uiText("Das neue Passwort braucht mindestens 10 Zeichen")).max(500) }).safeParse(await json(c));
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     const [row] = await db.select().from(schema.users).where(eq(schema.users.id, user.id));
-    if (!row || !(await verifyPassword(body.data.current, row.passwordHash))) throw new HttpError(403, "Das aktuelle Passwort stimmt nicht.");
+    if (!row || !(await verifyPassword(body.data.current, row.passwordHash))) throw new HttpError(403, uiText("Das aktuelle Passwort stimmt nicht."));
     await db
       .update(schema.users)
       .set({ passwordHash: await hashPassword(body.data.next) })

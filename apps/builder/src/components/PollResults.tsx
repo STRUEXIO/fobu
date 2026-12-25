@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarCheck, Mail, Undo2, X } from "lucide-react";
@@ -21,9 +22,9 @@ export function PollResults({ s, formId }: { s: PollSummary; formId: string }) {
     try {
       await api.undecidePoll(formId, s.fieldId);
       setDecided(null);
-      setMsg({ ok: true, text: "Festlegung aufgehoben." });
+      setMsg({ ok: true, text: uiText("Festlegung aufgehoben.") });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Das hat nicht geklappt." });
+      setMsg({ ok: false, text: e instanceof ApiError ? e.message : uiText("Das hat nicht geklappt.") });
     }
   };
   return (
@@ -38,17 +39,17 @@ export function PollResults({ s, formId }: { s: PollSummary; formId: string }) {
                 <span className="min-w-0 flex-1 font-medium">
                   {r.label}
                   {isDecided ? (
-                    <span className="ml-2 rounded-full bg-fobu px-2 py-0.5 text-[11px] font-semibold text-white">Festgelegt</span>
+                    <span className="ml-2 rounded-full bg-fobu px-2 py-0.5 text-[11px] font-semibold text-white">{uiText("Festgelegt")}</span>
                   ) : best ? (
-                    <span className="ml-2 rounded-full bg-fobu-tint px-2 py-0.5 text-[11px] font-semibold text-fobu-deep">Meiste Zusagen</span>
+                    <span className="ml-2 rounded-full bg-fobu-tint px-2 py-0.5 text-[11px] font-semibold text-fobu-deep">{uiText("Meiste Zusagen")}</span>
                   ) : null}
                 </span>
                 <span className="text-sm tabular-nums">
-                  <strong>{r.yes}</strong> passt{s.allowMaybe && ` · ${r.maybe} wenn nötig`} · <span className="text-mute">{r.no} nein</span>
+                  <strong>{r.yes}</strong> {uiText("passt")}{s.allowMaybe && (" " + uiText("· {0} wenn nötig", r.maybe))} · <span className="text-mute">{r.no} {uiText("nein")}</span>
                 </span>
                 {!isDecided && (
                   <button className="btn-ghost h-7 px-2 text-xs text-fobu" onClick={() => setPicking(r.id)}>
-                    <CalendarCheck size={13} /> Festlegen
+                    <CalendarCheck size={13} /> {uiText("Festlegen")}
                   </button>
                 )}
               </div>
@@ -62,11 +63,11 @@ export function PollResults({ s, formId }: { s: PollSummary; formId: string }) {
       </ul>
       {decided && (
         <button className="btn-ghost mt-2 h-8 text-xs" onClick={() => void undo()}>
-          <Undo2 size={13} /> Festlegung aufheben
+          <Undo2 size={13} /> {uiText("Festlegung aufheben")}
         </button>
       )}
       {!decided && sorted[0] && sorted[0].score > 0 && (
-        <p className="mt-2 text-xs text-mute">Vielleicht zählt halb. Beim Festlegen könnt ihr alle Teilnehmenden per Mail mit Kalendereintrag benachrichtigen.</p>
+        <p className="mt-2 text-xs text-mute">{uiText("Vielleicht zählt halb. Beim Festlegen könnt ihr alle Teilnehmenden per Mail mit Kalendereintrag benachrichtigen.")}</p>
       )}
       {msg && (
         <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm ${msg.ok ? "text-fobu-deep" : "text-danger"}`}>
@@ -82,9 +83,9 @@ export function PollResults({ s, formId }: { s: PollSummary; formId: string }) {
               const r = await api.decidePoll(formId, s.fieldId, { optionId: picking, notify, ...(message.trim() ? { message } : {}) });
               setDecided(picking);
               setPicking(null);
-              setMsg({ ok: true, text: notify ? `Termin festgelegt – ${r.notified} ${r.notified === 1 ? "Person wird" : "Personen werden"} per Mail benachrichtigt (sofern eine E-Mail-Adresse angegeben ist).` : "Termin festgelegt." });
+              setMsg({ ok: true, text: notify ? uiText("Termin festgelegt – {0} {1} per Mail benachrichtigt (sofern eine E-Mail-Adresse angegeben ist).", r.notified, r.notified === 1 ? uiText("Person wird") : uiText("Personen werden")) : uiText("Termin festgelegt.") });
             } catch (e) {
-              setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Das hat nicht geklappt." });
+              setMsg({ ok: false, text: e instanceof ApiError ? e.message : uiText("Das hat nicht geklappt.") });
               setPicking(null);
             }
           }}
@@ -104,9 +105,9 @@ function DecideDialog({ label, onClose, onConfirm }: { label: string; onClose: (
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="decide-h" className="w-full max-w-md rounded-[var(--radius-card)] bg-paper p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 id="decide-h" className="font-bold">
-            Termin festlegen
+            {uiText("Termin festlegen")}
           </h2>
-          <button className="icon-btn -mr-2 -mt-1" aria-label="Schließen" onClick={onClose}>
+          <button className="icon-btn -mr-2 -mt-1" aria-label={uiText("Schließen")} onClick={onClose}>
             <X size={16} />
           </button>
         </div>
@@ -114,20 +115,20 @@ function DecideDialog({ label, onClose, onConfirm }: { label: string; onClose: (
         <label className="flex cursor-pointer items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
           <span>
-            <span className="font-semibold">Alle Teilnehmenden benachrichtigen</span>
-            <span className="block text-xs text-mute">Mail mit Kalendereintrag an alle, die eine E-Mail-Adresse angegeben haben.</span>
+            <span className="font-semibold">{uiText("Alle Teilnehmenden benachrichtigen")}</span>
+            <span className="block text-xs text-mute">{uiText("Mail mit Kalendereintrag an alle, die eine E-Mail-Adresse angegeben haben.")}</span>
           </span>
         </label>
         {notify && (
           <label className="mt-3 block">
-            <span className="label">Nachricht (optional)</span>
-            <textarea className="input h-24 py-2" value={message} placeholder="z. B. Bitte bringt etwas zum Grillen mit." onChange={(e) => setMessage(e.target.value)} />
+            <span className="label">{uiText("Nachricht (optional)")}</span>
+            <textarea className="input h-24 py-2" value={message} placeholder={uiText("z. B. Bitte bringt etwas zum Grillen mit.")} onChange={(e) => setMessage(e.target.value)} />
           </label>
         )}
-        <p className="mt-3 text-xs text-mute">In der Ergebnis-Übersicht für Teilnehmende erscheint der Termin als „Festgelegt“.</p>
+        <p className="mt-3 text-xs text-mute">{uiText("In der Ergebnis-Übersicht für Teilnehmende erscheint der Termin als „Festgelegt“.")}</p>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn-ghost h-9" onClick={onClose}>
-            Abbrechen
+            {uiText("Abbrechen")}
           </button>
           <button
             className="btn-primary h-9"
@@ -137,7 +138,7 @@ function DecideDialog({ label, onClose, onConfirm }: { label: string; onClose: (
               void onConfirm(notify, message).finally(() => setBusy(false));
             }}
           >
-            {notify ? <Mail size={15} /> : <CalendarCheck size={15} />} {notify ? "Festlegen und benachrichtigen" : "Festlegen"}
+            {notify ? <Mail size={15} /> : <CalendarCheck size={15} />} {notify ? uiText("Festlegen und benachrichtigen") : uiText("Festlegen")}
           </button>
         </div>
       </div>

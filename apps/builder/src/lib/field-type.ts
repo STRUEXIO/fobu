@@ -9,6 +9,18 @@ import { type BlockType, catalogFor } from "./catalog";
 
 const RULES: Array<[RegExp, BlockType]> = [
   [/e-?mail/, "email"],
+  [/\b(phone|mobile|telephone)\b/, "phone"],
+  [/likely.*recommend/, "nps"],
+  [/\bsignature\b/, "signature"],
+  [/\b(upload|attachment|résumé|cv)\b/, "file_upload"],
+  [/\baddress\b/, "address"],
+  [/\bdate range\b/, "date_range"],
+  [/\b(what time|start time|end time)\b/, "time"],
+  [/\b(birthday|date|when were you born)\b/, "date"],
+  [/\b(satisfied|rating|how would you rate)\b/, "rating"],
+  [/\b(how many|how old|quantity|age)\b/, "number"],
+  [/\b(comments?|describe|why|suggestions?|message|tell us)\b/, "long_text"],
+  [/^(do you|did you|would you|are you|will you|can you|have you)\b/, "yes_no"],
   [/telefon|handy|mobilnummer|rufnummer/, "phone"],
   [/webseite|website|homepage|internetseite|\burl\b/, "url"],
   [/weiterempfehl/, "nps"],

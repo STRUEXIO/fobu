@@ -1,10 +1,11 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadError } from "../components/LoadError";
 import { ArrowLeft, Camera, Check, Printer, Search, X } from "lucide-react";
 import { api, ApiError, type Attendee, type FormDetail } from "../lib/api";
 import { Link } from "../lib/router";
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) => new Date(iso).toLocaleTimeString(uiRegion(), { hour: "2-digit", minute: "2-digit" });
 
 /** Kamera-Scanner im Browser (Chrome/Android: BarcodeDetector). Sonst reicht die normale Handykamera. */
 type Detector = { detect(src: CanvasImageSource): Promise<Array<{ rawValue: string }>> };
@@ -34,7 +35,7 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch {
-        setErr("Kamera nicht verfügbar. Erlaube den Zugriff oder scanne mit der normalen Kamera-App.");
+        setErr(uiText("Kamera nicht verfügbar. Erlaube den Zugriff oder scanne mit der normalen Kamera-App."));
       }
     })();
     return () => {
@@ -44,9 +45,9 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
   }, []);
   return (
     <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-black">
-      <video ref={video} className="aspect-[4/3] w-full object-cover" muted playsInline aria-label="Kamerabild zum Scannen" />
+      <video ref={video} className="aspect-[4/3] w-full object-cover" muted playsInline aria-label={uiText("Kamerabild zum Scannen")} />
       <div className="pointer-events-none absolute inset-[18%] rounded-xl border-4 border-white/80" aria-hidden="true" />
-      <button className="absolute right-2 top-2 grid size-10 place-items-center rounded-full bg-black/60 text-white" aria-label="Scanner schließen" onClick={onClose}>
+      <button className="absolute right-2 top-2 grid size-10 place-items-center rounded-full bg-black/60 text-white" aria-label={uiText("Scanner schließen")} onClick={onClose}>
         <X size={18} />
       </button>
       {err && <p className="absolute inset-x-0 bottom-0 bg-danger p-3 text-sm text-white">{err}</p>}
@@ -67,7 +68,7 @@ export function CheckinPage({ formId }: { formId: string }) {
   const load = () =>
     api.attendees(formId).then(
       (l) => (setList(l), setLoadError(null)),
-      (e) => setLoadError(e instanceof ApiError ? e.message : "Teilnehmerliste konnte nicht geladen werden."),
+      (e) => setLoadError(e instanceof ApiError ? e.message : uiText("Teilnehmerliste konnte nicht geladen werden.")),
     );
   useEffect(() => {
     void api.form(formId).then(setForm, () => {});
@@ -85,12 +86,12 @@ export function CheckinPage({ formId }: { formId: string }) {
   const toggle = async (a: Attendee) => {
     const next = !a.checkedInAt;
     const allowWaitlist = next && a.status === "waitlist";
-    if (allowWaitlist && !window.confirm(`${a.name} steht auf der Warteliste. Trotzdem einchecken? Das wird protokolliert.`)) return;
+    if (allowWaitlist && !window.confirm(uiText("{0} steht auf der Warteliste. Trotzdem einchecken? Das wird protokolliert.", a.name))) return;
     setList((l) => l?.map((x) => (x.id === a.id ? { ...x, checkedInAt: next ? new Date().toISOString() : null } : x)) ?? null);
     try {
       await api.setCheckin(formId, a.id, next, allowWaitlist);
     } catch (e) {
-      setFlash({ ok: false, text: e instanceof ApiError ? `${a.name}: ${e.message}` : `${a.name}: Check-in nicht gespeichert – bitte erneut versuchen.` });
+      setFlash({ ok: false, text: e instanceof ApiError ? `${a.name}: ${e.message}` : uiText("{0}: Check-in nicht gespeichert – bitte erneut versuchen.", a.name) });
       void load();
     }
   };
@@ -98,35 +99,35 @@ export function CheckinPage({ formId }: { formId: string }) {
   const onScan = async (code: string) => {
     try {
       const a = await api.checkinLookup(code);
-      if (a.formId !== formId) return setFlash({ ok: false, text: `${a.name}: gehört zu „${a.formTitle}“` });
-      if (a.status === "cancelled") return setFlash({ ok: false, text: `${a.name}: Anmeldung storniert` });
+      if (a.formId !== formId) return setFlash({ ok: false, text: uiText("{0}: gehört zu „{1}“", a.name, a.formTitle) });
+      if (a.status === "cancelled") return setFlash({ ok: false, text: uiText("{0}: Anmeldung storniert", a.name) });
       const allowWaitlist = a.status === "waitlist" && !a.checkedInAt;
-      if (allowWaitlist && !window.confirm(`${a.name} steht auf der Warteliste. Trotzdem einchecken? Das wird protokolliert.`)) {
-        return setFlash({ ok: false, text: `${a.name}: Warteliste – nicht eingecheckt` });
+      if (allowWaitlist && !window.confirm(uiText("{0} steht auf der Warteliste. Trotzdem einchecken? Das wird protokolliert.", a.name))) {
+        return setFlash({ ok: false, text: uiText("{0}: Warteliste – nicht eingecheckt", a.name) });
       }
       const r = await api.checkin(code, true, allowWaitlist);
-      setFlash({ ok: !r.alreadyCheckedIn, text: r.alreadyCheckedIn ? `${a.name}: schon um ${time(r.checkedInAt!)} eingecheckt` : `${a.name} eingecheckt` });
+      setFlash({ ok: !r.alreadyCheckedIn, text: r.alreadyCheckedIn ? uiText("{0}: schon um {1} eingecheckt", a.name, time(r.checkedInAt!)) : uiText("{0} eingecheckt", a.name) });
       navigator.vibrate?.(r.alreadyCheckedIn ? [80, 60, 80] : 60);
       void load();
     } catch (e) {
-      setFlash({ ok: false, text: e instanceof ApiError ? e.message : "Code nicht erkannt" });
+      setFlash({ ok: false, text: e instanceof ApiError ? e.message : uiText("Code nicht erkannt") });
     }
   };
 
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-paper px-3 print:hidden">
-        <Link to={`/forms/${formId}/antworten`} className="icon-btn" aria-label="Zurück zu den Antworten">
+        <Link to={`/forms/${formId}/antworten`} className="icon-btn" aria-label={uiText("Zurück zu den Antworten")}>
           <ArrowLeft size={18} />
         </Link>
-        <h1 className="min-w-0 flex-1 truncate font-bold">Check-in · {form?.draft.title ?? ""}</h1>
+        <h1 className="min-w-0 flex-1 truncate font-bold">{uiText("Check-in ·")} {form?.draft.title ?? ""}</h1>
         <button className="btn-outline h-9" onClick={() => window.print()}>
-          <Printer size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Liste drucken</span>
+          <Printer size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{uiText("Liste drucken")}</span>
         </button>
       </header>
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-5">
         <h1 className="hidden text-xl font-bold print:block">
-          Teilnehmerliste: {form?.draft.title} {option && `– ${option}`}
+          {uiText("Teilnehmerliste:")} {form?.draft.title} {option && `– ${option}`}
         </h1>
         <div className="flex items-end justify-between gap-3 print:hidden">
           <div role="status">
@@ -134,11 +135,11 @@ export function CheckinPage({ formId }: { formId: string }) {
               {checked}
               <span className="text-xl text-mute"> / {shown.length}</span>
             </div>
-            <div className="text-sm text-mute">eingecheckt</div>
+            <div className="text-sm text-mute">{uiText("eingecheckt")}</div>
           </div>
           {detectorAvailable && !scan && (
             <button className="btn-primary h-11" onClick={() => setScan(true)}>
-              <Camera size={18} /> Scannen
+              <Camera size={18} /> {uiText("Scannen")}
             </button>
           )}
         </div>
@@ -150,13 +151,13 @@ export function CheckinPage({ formId }: { formId: string }) {
         )}
         <div className="flex flex-wrap gap-2 print:hidden">
           <label className="relative min-w-48 flex-1">
-            <span className="sr-only">Suchen</span>
+            <span className="sr-only">{uiText("Suchen")}</span>
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" aria-hidden="true" />
-            <input className="input h-11 pl-9" placeholder="Name oder Code" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input h-11 pl-9" placeholder={uiText("Name oder Code")} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           {options.length > 0 && (
-            <select className="input h-11 w-auto" aria-label="Termin / Option" value={option} onChange={(e) => setOption(e.target.value)}>
-              <option value="">Alle Termine</option>
+            <select className="input h-11 w-auto" aria-label={uiText("Termin / Option")} value={option} onChange={(e) => setOption(e.target.value)}>
+              <option value="">{uiText("Alle Termine")}</option>
               {options.map((o) => (
                 <option key={o} value={o}>
                   {o}
@@ -165,11 +166,11 @@ export function CheckinPage({ formId }: { formId: string }) {
             </select>
           )}
         </div>
-        {loadError && <LoadError compact message={list ? `${loadError} Angezeigt wird der letzte Stand.` : loadError} onRetry={() => void load()} />}
+        {loadError && <LoadError compact message={list ? uiText("{0} Angezeigt wird der letzte Stand.", loadError) : loadError} onRetry={() => void load()} />}
         {!list ? (
-          loadError ? null : <p className="text-mute">Lädt …</p>
+          loadError ? null : <p className="text-mute">{uiText("Lädt …")}</p>
         ) : shown.length === 0 ? (
-          <p className="text-mute">Keine Anmeldungen gefunden.</p>
+          <p className="text-mute">{uiText("Keine Anmeldungen gefunden.")}</p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-paper shadow-[var(--shadow-paper)] print:shadow-none">
             {shown.map((a) => (
@@ -177,7 +178,7 @@ export function CheckinPage({ formId }: { formId: string }) {
                 <button
                   className={`grid size-11 shrink-0 place-items-center rounded-full border-2 print:size-6 print:rounded-sm ${a.checkedInAt ? "border-fobu bg-fobu text-white" : "border-line-strong text-transparent"}`}
                   aria-pressed={!!a.checkedInAt}
-                  aria-label={`${a.name} ${a.checkedInAt ? "auschecken" : "einchecken"}`}
+                  aria-label={`${a.name} ${a.checkedInAt ? uiText("auschecken") : uiText("einchecken")}`}
                   onClick={() => void toggle(a)}
                 >
                   <Check size={20} />
@@ -186,7 +187,7 @@ export function CheckinPage({ formId }: { formId: string }) {
                   <div className="truncate font-semibold">{a.name}</div>
                   <div className="truncate text-sm text-mute">
                     {a.options.join(" · ")}
-                    {a.status === "waitlist" && <span className="ml-1 font-semibold text-warn">Warteliste</span>}
+                    {a.status === "waitlist" && <span className="ml-1 font-semibold text-warn">{uiText("Warteliste")}</span>}
                   </div>
                 </div>
                 <div className="shrink-0 text-right text-sm tabular-nums text-mute">{a.checkedInAt ? time(a.checkedInAt) : <span className="font-mono text-xs">{a.code}</span>}</div>

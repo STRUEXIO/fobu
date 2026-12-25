@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../uiLanguage";
 import { type Block, type FormDefinition, isField } from "@fobu/schema";
 import { lintForm, translatableTexts } from "@fobu/engine";
 import type { AiClient } from "./client";
@@ -16,7 +17,7 @@ const OPS_SCHEMA = {
   type: "object",
   required: ["summary", "operations"],
   properties: {
-    summary: { type: "string", description: "Ein Satz auf Deutsch: was geändert wurde" },
+    summary: { type: "string", description: "Describe the changes in one sentence in the interface language" },
     operations: {
       type: "array",
       maxItems: 60,
@@ -100,7 +101,7 @@ export function applyOperations(def: FormDefinition, ops: Op[]): { definition: F
   for (const o of ops) {
     switch (o.op) {
       case "set_title":
-        if (o.title?.trim()) (d.title = o.title.trim().slice(0, 200), applied.push(`Titel: „${d.title}“`));
+        if (o.title?.trim()) (d.title = o.title.trim().slice(0, 200), applied.push(uiText("Titel: „{0}“", d.title)));
         break;
       case "add_fields": {
         const blocks = buildBlocks(o.fields ?? [], usedKeys);
@@ -108,31 +109,31 @@ export function applyOperations(def: FormDefinition, ops: Op[]): { definition: F
         const at = o.after_field_id ? locate(o.after_field_id) : null;
         const page = at?.page ?? d.pages.find((p) => p.id === o.page_id) ?? d.pages.at(-1)!;
         page.blocks.splice(at ? at.index + 1 : page.blocks.length, 0, ...blocks);
-        applied.push(`${blocks.length} neue Frage(n)`);
+        applied.push(uiText("{0} neue Frage(n)", blocks.length));
         break;
       }
       case "add_page": {
         const blocks = buildBlocks(o.fields ?? [], usedKeys);
         const idx = o.page_id ? d.pages.findIndex((p) => p.id === o.page_id) : d.pages.length - 1;
         d.pages.splice(idx + 1, 0, { id: `p_${Math.random().toString(36).slice(2, 10)}`, ...(o.title ? { title: o.title } : {}), blocks, rules: [] });
-        applied.push(`Neue Seite${o.title ? ` „${o.title}“` : ""}`);
+        applied.push(uiText("Neue Seite{0}", o.title ? uiText(" „{0}“", o.title) : ""));
         break;
       }
       case "remove_field": {
         const at = o.field_id ? locate(o.field_id) : null;
         if (!at) {
-          skipped.push(`Feld ${o.field_id} nicht gefunden`);
+          skipped.push(uiText("Feld {0} nicht gefunden", o.field_id));
           break;
         }
         const [b] = at.page.blocks.splice(at.index, 1);
-        applied.push(`Entfernt: „${isField(b!) ? b.label : b!.type}“`);
+        applied.push(uiText("Entfernt: „{0}“", isField(b!) ? b.label : b!.type));
         break;
       }
       case "update_field": {
         const at = o.field_id ? locate(o.field_id) : null;
         const b = at ? at.page.blocks[at.index]! : null;
         if (!b || !isField(b)) {
-          skipped.push(`Feld ${o.field_id} nicht gefunden`);
+          skipped.push(uiText("Feld {0} nicht gefunden", o.field_id));
           break;
         }
         if (o.label?.trim()) b.label = o.label.trim();
@@ -148,7 +149,7 @@ export function applyOperations(def: FormDefinition, ops: Op[]): { definition: F
             .filter(Boolean)
             .map((l) => b.choices.find((c) => c.label === l) ?? { id: `c_${Math.random().toString(36).slice(2, 10)}`, label: l });
         }
-        applied.push(`Geändert: „${b.label}“`);
+        applied.push(uiText("Geändert: „{0}“", b.label));
         break;
       }
       case "translate": {
@@ -159,7 +160,7 @@ export function applyOperations(def: FormDefinition, ops: Op[]): { definition: F
         let n = 0;
         for (const t of o.texts ?? []) if (valid.has(t.path) && t.text.trim()) (tr[t.path] = t.text.trim(), n++);
         if (!d.settings.languages.includes(lang)) d.settings.languages.push(lang);
-        applied.push(`${n} Texte übersetzt (${lang})`);
+        applied.push(uiText("{0} Texte übersetzt ({1})", n, lang));
         break;
       }
     }
@@ -180,7 +181,7 @@ export async function editWithAi(ai: AiClient, def: FormDefinition, instruction:
   const wantsTranslation = /übersetz|translat|englisch|türkisch|ukrainisch|arabisch|französisch|sprache/i.test(instruction);
   const texts = wantsTranslation ? translatableTexts(def).map((t) => ({ path: t.path, text: t.source })) : undefined;
   const res = await ai.tool<{ summary: string; operations: Op[] }>({
-    system: SYSTEM,
+    system: SYSTEM.replace("auf Deutsch, Du-Form", def.settings.language === "en" ? "auf Englisch" : "auf Deutsch, Du-Form") + (uiRegion() === "en-GB" ? " Write the summary in English." : " Zusammenfassung auf Deutsch."),
     user: `Anweisung: ${instruction}\n\nFormular „${def.title}“ (Übersicht):\n${JSON.stringify(outline(def))}${texts ? `\n\nÜbersetzbare Texte (Pfad → Text):\n${JSON.stringify(texts)}` : ""}`,
     toolName: "formular_aendern",
     description: "Wendet Änderungen auf das Formular an.",

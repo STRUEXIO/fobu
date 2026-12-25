@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "./uiLanguage";
 import { and, asc, count, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import {
   collectsPartials,
@@ -36,23 +37,24 @@ export function starterDefinition(title: string): FormDefinition {
   return FormDefinitionSchema.parse({
     schemaVersion: 1,
     title,
+    settings: { language: uiRegion().slice(0, 2) },
     pages: [
       {
         id: newId(10),
         blocks: [
-          { id: newId(10), type: "short_text", key: "name", label: "Wie heißt du?", required: true },
-          { id: newId(10), type: "email", key: "email", label: "Deine E-Mail-Adresse", required: true },
+          { id: newId(10), type: "short_text", key: "name", label: uiText("Wie heißt du?"), required: true },
+          { id: newId(10), type: "email", key: "email", label: uiText("Deine E-Mail-Adresse"), required: true },
         ],
       },
     ],
-    endings: [{ id: newId(10), title: "Danke, {{field:name}}!" }],
+    endings: [{ id: newId(10), title: uiText("Danke, {{field:name}}!") }],
   } satisfies FormDefinitionInput);
 }
 
 export function parseDefinition(input: unknown): FormDefinition {
   const parsed = FormDefinitionSchema.safeParse(input);
   if (!parsed.success) {
-    throw new HttpError(422, "Ungültige Formulardefinition", {
+    throw new HttpError(422, uiText("Ungültige Formulardefinition"), {
       issues: parsed.error.issues.slice(0, 50).map((i) => ({ path: i.path.join("."), message: i.message })),
     });
   }
@@ -83,7 +85,7 @@ export async function getFormForWorkspace(db: Db, workspaceId: string, formId: s
     .from(schema.forms)
     .where(and(eq(schema.forms.id, formId), eq(schema.forms.workspaceId, workspaceId)))
     .limit(1);
-  if (!form) throw new HttpError(404, "Formular nicht gefunden");
+  if (!form) throw new HttpError(404, uiText("Formular nicht gefunden"));
   return form;
 }
 
@@ -107,7 +109,7 @@ async function syncDedupeKeys(tx: Db, formId: string, fieldId: string | undefine
 export async function publishForm(db: Db, form: typeof schema.forms.$inferSelect, userId: string) {
   const def = parseDefinition(form.draft);
   const lint = lintForm(def);
-  if (hasLintErrors(lint)) throw new HttpError(422, "Das Formular enthält Fehler und kann nicht veröffentlicht werden.", { lint });
+  if (hasLintErrors(lint)) throw new HttpError(422, uiText("Das Formular enthält Fehler und kann nicht veröffentlicht werden."), { lint });
   return db.transaction(async (tx) => {
     const [last] = await tx
       .select({ version: schema.formVersions.version })
@@ -143,7 +145,7 @@ export async function loadPublished(db: Db, slug: string) {
     .innerJoin(schema.formVersions, eq(schema.formVersions.id, schema.forms.publishedVersionId))
     .where(eq(schema.forms.slug, slug))
     .limit(1);
-  if (!row || row.form.status === "draft") throw new HttpError(404, "Formular nicht gefunden");
+  if (!row || row.form.status === "draft") throw new HttpError(404, uiText("Formular nicht gefunden"));
   return { form: row.form, version: row.version, def: normalizeStored(row.version.definition) };
 }
 
@@ -157,7 +159,7 @@ export async function loadVersion(db: Db, versionId: string, opts: { allowTest?:
     .innerJoin(schema.forms, eq(schema.forms.id, schema.formVersions.formId))
     .where(eq(schema.formVersions.id, versionId))
     .limit(1);
-  if (!row || (row.version.version === TEST_VERSION && !opts.allowTest)) throw new HttpError(404, "Formular nicht gefunden");
+  if (!row || (row.version.version === TEST_VERSION && !opts.allowTest)) throw new HttpError(404, uiText("Formular nicht gefunden"));
   return { form: row.form, version: row.version, def: normalizeStored(row.version.definition) };
 }
 
@@ -286,7 +288,7 @@ export function pastSlots(def: FormDefinition, answers: Record<string, unknown>,
   for (const f of indexForm(def).fields) {
     if (f.type !== "single_choice" || f.layout !== "slots") continue;
     const c = f.choices.find((x) => x.id === answers[f.id]);
-    if (c?.startsAt && c.startsAt < local) errors[f.id] = [{ code: "slot_past", message: "Dieses Zeitfenster hat schon begonnen. Bitte wähle ein anderes." }];
+    if (c?.startsAt && c.startsAt < local) errors[f.id] = [{ code: "slot_past", message: uiText("Dieses Zeitfenster hat schon begonnen. Bitte wähle ein anderes.") }];
   }
   return errors;
 }
@@ -298,16 +300,16 @@ export function pastSlots(def: FormDefinition, answers: Record<string, unknown>,
 export async function submit(db: Db, versionId: string, raw: unknown, meta: SubmitMeta) {
   const test = meta.test === true;
   const { form, version, def } = await loadVersion(db, versionId, { allowTest: test });
-  if (test ? version.version !== TEST_VERSION : form.publishedVersionId === null || form.status === "draft") throw new HttpError(404, "Formular nicht gefunden");
+  if (test ? version.version !== TEST_VERSION : form.publishedVersionId === null || form.status === "draft") throw new HttpError(404, uiText("Formular nicht gefunden"));
 
   const result = validateSubmission(def, raw);
-  if (!result.ok) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: result.errors, formErrors: result.formErrors });
+  if (!result.ok) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: result.errors, formErrors: result.formErrors });
   const data = result.data;
   // Auswahl aus Datenquellen: Werte serverseitig gegen die Quelle prüfen.
   const lookupErrors = await checkLookups(db, form.workspaceId, def, data.answers);
-  if (Object.keys(lookupErrors).length) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: lookupErrors, formErrors: [] });
+  if (Object.keys(lookupErrors).length) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: lookupErrors, formErrors: [] });
   const extraErrors = { ...pastSlots(def, data.answers), ...(!test && meta.extraCheck ? meta.extraCheck(form.id, def, data.answers) : {}) };
-  if (Object.keys(extraErrors).length) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: extraErrors, formErrors: [] });
+  if (Object.keys(extraErrors).length) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: extraErrors, formErrors: [] });
 
   const rules = await rulesDefinition(db, form, version.id, def);
   const idempotencyKey = typeof meta.idempotencyKey === "string" && IDEMPOTENCY_KEY.test(meta.idempotencyKey) ? meta.idempotencyKey : null;
@@ -331,7 +333,7 @@ export async function submit(db: Db, versionId: string, raw: unknown, meta: Subm
     // Zählen nur bei Antwortlimit – sonst wäre jede Antwort ein Durchlauf über alle bisherigen (unter der Formular-Sperre).
     const total = !test && rules.settings.maxSubmissions !== undefined ? await countSubmissions(tx as Db, form.id, { excludeCancelled: true }) : 0;
     const reason = test ? null : formClosedReason(form, rules, total);
-    if (reason) throw new HttpError(410, "Dieses Formular nimmt keine Antworten mehr an.", { ok: false, message: reason });
+    if (reason) throw new HttpError(410, uiText("Dieses Formular nimmt keine Antworten mehr an."), { ok: false, message: reason });
     const invite = test ? null : await checkInvite(tx as Db, form, meta.inviteToken, rules.settings.limitOnePer === "token");
 
     // Duplikatschutz pro Feldwert (z. B. eine Anmeldung je E-Mail-Adresse) – unter der Formular-Sperre.
@@ -344,9 +346,9 @@ export async function submit(db: Db, versionId: string, raw: unknown, meta: Subm
       );
       const rows = Array.isArray(res) ? res : (res as { rows: unknown[] }).rows;
       if (rows.length) {
-        throw new HttpError(409, "Doppelte Antwort", {
+        throw new HttpError(409, uiText("Doppelte Antwort"), {
           ok: false,
-          errors: { [uniqueId]: [{ code: "duplicate", message: "Mit dieser Angabe gibt es schon eine Antwort. Wenn du etwas ändern möchtest, melde dich bei uns." }] },
+          errors: { [uniqueId]: [{ code: "duplicate", message: uiText("Mit dieser Angabe gibt es schon eine Antwort. Wenn du etwas ändern möchtest, melde dich bei uns.") }] },
         });
       }
     }
@@ -363,8 +365,8 @@ export async function submit(db: Db, versionId: string, raw: unknown, meta: Subm
       // Ausgebucht, aber Warteliste erlaubt → Anmeldung auf die Warteliste statt Ablehnung.
       if (full.length && full.every((c) => fieldAllowsWaitlist(rules, c.fieldId))) status = "waitlist";
       else if (full.length) {
-        const errors = Object.fromEntries(full.map((c) => [c.fieldId, [{ code: "capacity_reached", message: "Diese Option ist leider gerade ausgebucht. Bitte wähle eine andere." }]]));
-        throw new HttpError(409, "Kontingent erschöpft", { ok: false, errors });
+        const errors = Object.fromEntries(full.map((c) => [c.fieldId, [{ code: "capacity_reached", message: uiText("Diese Option ist leider gerade ausgebucht. Bitte wähle eine andere.") }]]));
+        throw new HttpError(409, uiText("Kontingent erschöpft"), { ok: false, errors });
       }
     }
 
@@ -377,8 +379,8 @@ export async function submit(db: Db, versionId: string, raw: unknown, meta: Subm
       const known = new Map(rows.map((r) => [r.id, r.fieldId]));
       const bad = fileRefs.filter((f) => known.get(f.ref.fileId) !== f.fieldId);
       if (bad.length) {
-        const errors = Object.fromEntries(bad.map((f) => [f.fieldId, [{ code: "invalid_file", message: "Bitte lade die Datei erneut hoch." }]]));
-        throw new HttpError(422, "Unbekannte Datei", { ok: false, errors });
+        const errors = Object.fromEntries(bad.map((f) => [f.fieldId, [{ code: "invalid_file", message: uiText("Bitte lade die Datei erneut hoch.") }]]));
+        throw new HttpError(422, uiText("Unbekannte Datei"), { ok: false, errors });
       }
     }
 
@@ -432,7 +434,7 @@ export async function savePartial(db: Db, versionId: string, body: { sessionId?:
   if (form.status !== "live") return;
   const sessionId = typeof body.sessionId === "string" && /^[a-z0-9]{6,40}$/i.test(body.sessionId) ? body.sessionId : null;
   const pageId = typeof body.pageId === "string" ? body.pageId : null;
-  if (!sessionId || !pageId || !indexForm(def).pageById.has(pageId)) throw new HttpError(400, "Ungültige Teilantwort");
+  if (!sessionId || !pageId || !indexForm(def).pageById.has(pageId)) throw new HttpError(400, uiText("Ungültige Teilantwort"));
   // Nur Antworten auf bekannte Felder, ohne Dateien.
   const idx = indexForm(def);
   const answers: Record<string, unknown> = {};
@@ -457,13 +459,13 @@ const BLOCKED_EXT = /\.(exe|bat|cmd|com|scr|msi|js|vbs|ps1|sh|jar|html?|svg|xhtm
 
 export function checkUpload(def: FormDefinition, fieldId: string, file: { name: string; size: number; type: string }) {
   const field = indexForm(def).fieldById.get(fieldId);
-  if (!field || (field.type !== "file_upload" && field.type !== "signature")) throw new HttpError(400, "Für dieses Feld sind keine Dateien vorgesehen.");
+  if (!field || (field.type !== "file_upload" && field.type !== "signature")) throw new HttpError(400, uiText("Für dieses Feld sind keine Dateien vorgesehen."));
   const limit = field.type === "file_upload" ? field.maxSizeMb * 1024 * 1024 : SIGNATURE_MAX;
-  if (file.size > limit) throw new HttpError(413, "Datei zu groß");
-  if (file.size === 0) throw new HttpError(400, "Leere Datei");
+  if (file.size > limit) throw new HttpError(413, uiText("Datei zu groß"));
+  if (file.size === 0) throw new HttpError(400, uiText("Leere Datei"));
   // Aktive Inhalte nie annehmen, auch wenn das Feld alles erlaubt.
-  if (BLOCKED_EXT.test(file.name)) throw new HttpError(415, "Dieser Dateityp ist nicht erlaubt.");
-  if (field.type === "signature" && file.type !== "image/png") throw new HttpError(415, "Unterschrift muss PNG sein.");
+  if (BLOCKED_EXT.test(file.name)) throw new HttpError(415, uiText("Dieser Dateityp ist nicht erlaubt."));
+  if (field.type === "signature" && file.type !== "image/png") throw new HttpError(415, uiText("Unterschrift muss PNG sein."));
   if (field.type === "file_upload" && field.accept.length) {
     const name = file.name.toLowerCase();
     const mime = file.type.toLowerCase();
@@ -471,7 +473,7 @@ export function checkUpload(def: FormDefinition, fieldId: string, file: { name: 
       const x = a.toLowerCase().trim();
       return x.startsWith(".") ? name.endsWith(x) : x.endsWith("/*") ? mime.startsWith(x.slice(0, -1)) : mime === x;
     });
-    if (!ok) throw new HttpError(415, "Dieser Dateityp ist nicht erlaubt.");
+    if (!ok) throw new HttpError(415, uiText("Dieser Dateityp ist nicht erlaubt."));
   }
   return field;
 }
@@ -510,12 +512,12 @@ const csvCell = (v: unknown) => {
 /** CSV für Excel (Semikolon, UTF-8 mit BOM) – blockweise erzeugt, damit große Exporte wenig Speicher brauchen. */
 export async function* exportCsv(db: Db, formId: string): AsyncGenerator<string> {
   const cols = await exportColumns(db, formId);
-  const STATUS: Record<string, string> = { confirmed: "bestätigt", waitlist: "Warteliste", cancelled: "storniert" };
+  const STATUS: Record<string, string> = { confirmed: uiText("bestätigt"), waitlist: uiText("Warteliste"), cancelled: uiText("storniert") };
   const clean = (l: string) => l.replace(/\{\{[^}]*\}\}/g, "…");
   // Zusammengesetzte Antworten (Adresse, Zeitraum …) in eigenen Spalten – gut zum Weiterverarbeiten.
   const parts = cols.fields.map((f) => answerParts(f));
-  const header = ["ID", "Eingereicht am", "Status", "Schlagwörter", ...cols.fields.flatMap((f, i) => (parts[i] ? parts[i]!.map((p) => `${clean(f.label)}: ${p.label}`) : [clean(f.label)])), ...cols.hidden.map((h) => `URL: ${h}`), ...cols.vars.map((v) => `Variable: ${v}`)];
-  const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const header = ["ID", uiText("Eingereicht am"), uiText("Status"), uiText("Schlagwörter"), ...cols.fields.flatMap((f, i) => (parts[i] ? parts[i]!.map((p) => `${clean(f.label)}: ${p.label}`) : [clean(f.label)])), ...cols.hidden.map((h) => `URL: ${h}`), ...cols.vars.map((v) => uiText("Variable: {0}", v))];
+  const fmt = new Intl.DateTimeFormat(uiRegion(), { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
   yield "\uFEFF" + header.map(csvCell).join(";") + "\r\n";
   for await (const batch of submissionBatches(db, formId)) {
     const lines: string[] = [];

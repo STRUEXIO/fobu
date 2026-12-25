@@ -1,3 +1,5 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
+import { EditorLanguagePicker, useEditorText } from "../lib/editorLanguage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, ArrowLeft, DoorClosed, DoorOpen, MoreHorizontal, CloudAlert, CloudCheck, CloudUpload, LoaderCircle, Upload, BarChart3, BookmarkPlus, Check, ChevronDown, Copy, CreditCard, Eye, GitBranch, ListTree, Palette, PenSquare, History, Languages, Plug, Redo2, Settings2, Share2, Sparkles, Undo2, type LucideIcon, Presentation } from "lucide-react";
@@ -31,6 +33,7 @@ function blockIdFromPath(def: NonNullable<ReturnType<typeof useEditor.getState>[
 }
 
 export function EditorPage({ formId }: { formId: string }) {
+  const tr = useEditorText();
   const { def, selection, past, future, load, select, undo, redo, change } = useEditor();
   const [form, setForm] = useState<FormDetail | null>(null);
   const [lint, setLint] = useState<LintIssue[]>([]);
@@ -105,13 +108,13 @@ export function EditorPage({ formId }: { formId: string }) {
         if (q.get("verbinden") === "1") {
           select({ kind: "automations" });
           const ms = q.get("microsoft");
-          if (ms) setConnectNote(ms === "ok" ? { ok: true, text: "Mit Microsoft verbunden – jetzt den Link zur Excel-Datei einfügen." } : { ok: false, text: ms === "abgelehnt" ? "Microsoft-Anmeldung abgebrochen." : "Microsoft-Anmeldung fehlgeschlagen – bitte erneut versuchen." });
+          if (ms) setConnectNote(ms === "ok" ? { ok: true, text: uiText("Mit Microsoft verbunden – jetzt den Link zur Excel-Datei einfügen.") } : { ok: false, text: ms === "abgelehnt" ? uiText("Microsoft-Anmeldung abgebrochen.") : uiText("Microsoft-Anmeldung fehlgeschlagen – bitte erneut versuchen.") });
           const g = q.get("google");
-          if (g) setConnectNote(g === "ok" ? { ok: true, text: "Mit Google verbunden – jetzt den Link zur Google-Tabelle einfügen und „Tabelle suchen“." } : { ok: false, text: g === "abgelehnt" ? "Google-Anmeldung abgebrochen." : "Google-Anmeldung fehlgeschlagen – bitte erneut versuchen und dem Zugriff auf Tabellen zustimmen." });
+          if (g) setConnectNote(g === "ok" ? { ok: true, text: uiText("Mit Google verbunden – jetzt den Link zur Google-Tabelle einfügen und „Tabelle suchen“.") } : { ok: false, text: g === "abgelehnt" ? uiText("Google-Anmeldung abgebrochen.") : uiText("Google-Anmeldung fehlgeschlagen – bitte erneut versuchen und dem Zugriff auf Tabellen zustimmen.") });
           history.replaceState(history.state, "", location.pathname);
         }
       },
-      (e) => setLoadError(e instanceof ApiError && e.status === 404 ? "Formular nicht gefunden." : "Formular konnte nicht geladen werden."),
+      (e) => setLoadError(e instanceof ApiError && e.status === 404 ? uiText("Formular nicht gefunden.") : uiText("Formular konnte nicht geladen werden.")),
     );
   }, [formId, load, select]);
 
@@ -180,7 +183,7 @@ export function EditorPage({ formId }: { formId: string }) {
         <div>
           <p className="mb-4 font-semibold">{loadError}</p>
           <Link to="/" className="btn-outline">
-            Zur Übersicht
+            {tr("Zur Übersicht")}
           </Link>
         </div>
       </div>
@@ -220,30 +223,30 @@ export function EditorPage({ formId }: { formId: string }) {
     if (ending && def.endings[Number(ending[1])]) return select({ kind: "ending", id: def.endings[Number(ending[1])]!.id });
   };
 
-  const copyLink = () => void navigator.clipboard?.writeText(publicUrl).then(() => setNotice("Link kopiert."));
+  const copyLink = () => void navigator.clipboard?.writeText(publicUrl).then(() => setNotice(uiText("Link kopiert.")));
   /** Elementbezogene Eigenschaften erscheinen mobil als Blatt, alles andere als ganze Fläche. */
   const sheet = selection?.kind === "block" || selection?.kind === "page" || selection?.kind === "ending";
   /** Weitere Werkzeuge – beschriftet im Menü „Mehr“. */
   const tools: Array<{ id: string; label: string; title?: string; icon: React.ReactNode; active?: boolean; run?: () => void; to?: string }> = [
-    { id: "settings", label: "Einstellungen", icon: <Settings2 size={17} />, active: selection?.kind === "settings", run: () => select({ kind: "settings" }) },
-    { id: "payment", label: "Zahlung", icon: <CreditCard size={17} />, active: selection?.kind === "payment", run: () => select({ kind: "payment" }) },
-    ...(aiEnabled ? [{ id: "ai", label: "KI-Befehl", title: "KI-Befehl: Änderungen in Worten beschreiben", icon: <Sparkles size={17} />, active: aiOpen, run: () => setAiOpen((v) => !v) }] : []),
-    { id: "translations", label: "Sprachen & Übersetzungen", icon: <Languages size={17} />, active: selection?.kind === "translations", run: () => select({ kind: "translations" }) },
-    { id: "history", label: "Versionen", icon: <History size={17} />, active: selection?.kind === "history", run: () => select({ kind: "history" }) },
-    { id: "share", label: "Teilen & Einbetten", title: "Teilen, QR-Code, Einbetten", icon: <Share2 size={16} />, active: selection?.kind === "share", run: () => select({ kind: "share" }) },
-    ...(def?.settings.live?.enabled ? [{ id: "live", label: "Live-Abstimmung (Beamer)", title: "Beamer-Ansicht und Steuerung in neuem Tab", icon: <Presentation size={17} />, active: false, run: () => void window.open(`/app/forms/${formId}/live`, "_blank") }] : []),
-    { id: "template", label: "Als Vorlage speichern", title: "Als eigene Vorlage fürs Team speichern", icon: <BookmarkPlus size={17} />, active: savingTemplate, run: () => setSavingTemplate(true) },
+    { id: "settings", label: tr("Einstellungen"), icon: <Settings2 size={17} />, active: selection?.kind === "settings", run: () => select({ kind: "settings" }) },
+    { id: "payment", label: tr("Zahlung"), icon: <CreditCard size={17} />, active: selection?.kind === "payment", run: () => select({ kind: "payment" }) },
+    ...(aiEnabled ? [{ id: "ai", label: tr("KI-Befehl"), title: tr("KI-Befehl: Änderungen in Worten beschreiben"), icon: <Sparkles size={17} />, active: aiOpen, run: () => setAiOpen((v) => !v) }] : []),
+    { id: "translations", label: tr("Sprachen & Übersetzungen"), icon: <Languages size={17} />, active: selection?.kind === "translations", run: () => select({ kind: "translations" }) },
+    { id: "history", label: tr("Versionen"), icon: <History size={17} />, active: selection?.kind === "history", run: () => select({ kind: "history" }) },
+    { id: "share", label: tr("Teilen & Einbetten"), title: tr("Teilen, QR-Code, Einbetten"), icon: <Share2 size={16} />, active: selection?.kind === "share", run: () => select({ kind: "share" }) },
+    ...(def?.settings.live?.enabled ? [{ id: "live", label: tr("Live-Abstimmung (Beamer)"), title: tr("Beamer-Ansicht und Steuerung in neuem Tab"), icon: <Presentation size={17} />, active: false, run: () => void window.open(`/app/forms/${formId}/live`, "_blank") }] : []),
+    { id: "template", label: tr("Als Vorlage speichern"), title: tr("Als eigene Vorlage fürs Team speichern"), icon: <BookmarkPlus size={17} />, active: savingTemplate, run: () => setSavingTemplate(true) },
   ];
 
   /** Hauptnavigation des Editors: Inhalt · Logik · Design · Verbinden · Antworten. */
   const canConnect = atLeast(form.access, "manage");
   const current = area === "logic" ? "logic" : selection?.kind === "design" ? "design" : selection?.kind === "automations" ? "connect" : "content";
   const areas: Array<{ id: string; label: string; icon: LucideIcon; run?: () => void; to?: string; hint: string }> = [
-    { id: "content", label: "Inhalt", icon: PenSquare, hint: "Fragen, Seiten, Endseiten", run: () => (setArea("content"), setMode("edit"), (selection?.kind === "design" || selection?.kind === "automations") && select(null)) },
-    { id: "logic", label: "Logik", icon: GitBranch, hint: "Bedingungen und Sprünge mit Testantworten prüfen", run: () => (setArea("logic"), setMode("edit"), select(null)) },
-    { id: "design", label: "Design", icon: Palette, hint: "Farben, Schrift, Markenpaket", run: () => (setArea("content"), select({ kind: "design" })) },
-    ...(canConnect ? [{ id: "connect", label: "Verbinden", icon: Plug, hint: "E-Mails, Webhooks, Tabellen und CRM", run: () => (setArea("content"), select({ kind: "automations" })) }] : []),
-    { id: "responses", label: "Antworten", icon: BarChart3, hint: "Auswertung und Einzelantworten", to: `/forms/${formId}/antworten` },
+    { id: "content", label: tr("Inhalt"), icon: PenSquare, hint: tr("Fragen, Seiten, Endseiten"), run: () => (setArea("content"), setMode("edit"), (selection?.kind === "design" || selection?.kind === "automations") && select(null)) },
+    { id: "logic", label: tr("Logik"), icon: GitBranch, hint: tr("Bedingungen und Sprünge mit Testantworten prüfen"), run: () => (setArea("logic"), setMode("edit"), select(null)) },
+    { id: "design", label: tr("Design"), icon: Palette, hint: tr("Farben, Schrift, Markenpaket"), run: () => (setArea("content"), select({ kind: "design" })) },
+    ...(canConnect ? [{ id: "connect", label: tr("Verbinden"), icon: Plug, hint: tr("E-Mails, Webhooks, Tabellen und CRM"), run: () => (setArea("content"), select({ kind: "automations" })) }] : []),
+    { id: "responses", label: tr("Antworten"), icon: BarChart3, hint: tr("Auswertung und Einzelantworten"), to: `/forms/${formId}/antworten` },
   ];
   const jumpToBlock = (id: string) => {
     setArea("content");
@@ -254,7 +257,7 @@ export function EditorPage({ formId }: { formId: string }) {
 
   const toggleOpen = async () => {
     const status = form.status === "live" ? "closed" : "live";
-    if (status === "closed" && !window.confirm("Formular schließen? Es nimmt dann keine Antworten mehr an – du kannst es jederzeit wieder öffnen.")) return;
+    if (status === "closed" && !window.confirm(uiText("Formular schließen? Es nimmt dann keine Antworten mehr an – du kannst es jederzeit wieder öffnen."))) return;
     await api.updateForm(formId, { status });
     setForm({ ...form, status });
   };
@@ -278,32 +281,32 @@ export function EditorPage({ formId }: { formId: string }) {
         />
       )}
       <header className="flex min-h-14 md:relative md:z-40 shrink-0 items-center gap-1.5 border-b border-line bg-paper px-2 py-1.5 sm:gap-2 sm:px-3">
-        <Link to="/" className="icon-btn shrink-0" aria-label="Zurück zur Übersicht">
+        <Link to="/" className="icon-btn shrink-0" aria-label={tr("Zurück zur Übersicht")}>
           <ArrowLeft size={18} />
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="truncate font-bold">{def.title || "Ohne Titel"}</h1>
+            <h1 className="truncate font-bold">{def.title || tr("Ohne Titel")}</h1>
             <SaveIndicator state={save} />
           </div>
           {save === "error" ? (
             <p className="flex flex-wrap items-center gap-x-2 text-xs" role="alert">
               <span className="text-danger" title={saveError ?? undefined}>
-                Nicht gespeichert<span className="hidden sm:inline">: {saveError}</span>
+                {tr("Nicht gespeichert")}<span className="hidden sm:inline">: {saveError}</span>
               </span>
               <button className="font-semibold text-danger underline" onClick={() => void saver.retry()}>
-                <span className="sm:hidden">Erneut</span>
-                <span className="hidden sm:inline">Erneut versuchen</span>
+                <span className="sm:hidden">{tr("Erneut")}</span>
+                <span className="hidden sm:inline">{tr("Erneut versuchen")}</span>
               </button>
             </p>
           ) : save === "conflict" ? (
             <p className="flex flex-wrap items-center gap-x-2 text-xs" role="alert">
               <span className="text-danger">{saveError}</span>
               <button className="font-semibold underline" onClick={() => void reloadFromServer()}>
-                Neueren Stand laden
+                {tr("Neueren Stand laden")}
               </button>
               <button className="font-semibold underline" onClick={() => void saver.overwrite()}>
-                Meine Fassung behalten
+                {tr("Meine Fassung behalten")}
               </button>
             </p>
           ) : null}
@@ -312,20 +315,20 @@ export function EditorPage({ formId }: { formId: string }) {
         <div className="flex shrink-0 items-center gap-1">
           {/* Ab großer Breite: alle Werkzeuge direkt; darunter im Menü „Mehr“. */}
           <div className="hidden items-center gap-1 lg:flex">
-            <button className="icon-btn" aria-label="Rückgängig (Strg+Z)" title="Rückgängig (Strg+Z)" disabled={past.length === 0} onClick={undo}>
+            <button className="icon-btn" aria-label={tr("Rückgängig (Strg+Z)")} title={tr("Rückgängig (Strg+Z)")} disabled={past.length === 0} onClick={undo}>
               <Undo2 size={16} />
             </button>
-            <button className="icon-btn" aria-label="Wiederholen (Strg+Umschalt+Z)" title="Wiederholen" disabled={future.length === 0} onClick={redo}>
+            <button className="icon-btn" aria-label={tr("Wiederholen (Strg+Umschalt+Z)")} title={tr("Wiederholen")} disabled={future.length === 0} onClick={redo}>
               <Redo2 size={16} />
             </button>
             <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           </div>
-          <div className="flex rounded-lg bg-desk p-0.5" role="group" aria-label="Ansicht">
-            <button className={`btn h-8 px-2 xl:px-3 ${mode === "edit" ? "bg-paper shadow-sm" : "text-mute"}`} title="Bearbeiten" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>
-              <PenSquare size={15} aria-hidden="true" /> <span className="sr-only xl:not-sr-only">Bearbeiten</span>
+          <div className="flex rounded-lg bg-desk p-0.5" role="group" aria-label={tr("Ansicht")}>
+            <button className={`btn h-8 px-2 xl:px-3 ${mode === "edit" ? "bg-paper shadow-sm" : "text-mute"}`} title={tr("Bearbeiten")} aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>
+              <PenSquare size={15} aria-hidden="true" /> <span className="sr-only xl:not-sr-only">{tr("Bearbeiten")}</span>
             </button>
-            <button className={`btn h-8 px-2 xl:px-3 ${mode === "preview" ? "bg-paper shadow-sm" : "text-mute"}`} title="Vorschau" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>
-              <Eye size={15} aria-hidden="true" /> <span className="sr-only xl:not-sr-only">Vorschau</span>
+            <button className={`btn h-8 px-2 xl:px-3 ${mode === "preview" ? "bg-paper shadow-sm" : "text-mute"}`} title={tr("Vorschau")} aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>
+              <Eye size={15} aria-hidden="true" /> <span className="sr-only xl:not-sr-only">{tr("Vorschau")}</span>
             </button>
           </div>
 
@@ -335,12 +338,12 @@ export function EditorPage({ formId }: { formId: string }) {
                 ref={issuesBtn}
                 className={`btn h-8 px-2 sm:px-3 ${errors.length ? "bg-danger-tint text-danger" : "bg-warn-tint text-warn"}`}
                 aria-expanded={showIssues}
-                aria-label={errors.length ? `${errors.length} Fehler` : `${warnings.length} Hinweis${warnings.length === 1 ? "" : "e"}`}
+                aria-label={errors.length ? errors.length + " " + (errors.length === 1 ? uiText("Fehler") : (uiRegion() === "en-GB" ? "Errors" : uiText("Fehler"))) : warnings.length + " " + (warnings.length === 1 ? tr("Hinweis") : tr("Hinweise"))}
                 onClick={() => setShowIssues((s) => !s)}
               >
                 <AlertCircle size={15} aria-hidden="true" /> <span aria-hidden="true">{errors.length || warnings.length}</span>
                 <span className="hidden sm:inline" aria-hidden="true">
-                  {errors.length ? " Fehler" : ` Hinweis${warnings.length === 1 ? "" : "e"}`}
+                  {errors.length ? (" " + (errors.length === 1 ? uiText("Fehler") : (uiRegion() === "en-GB" ? "Errors" : uiText("Fehler")))) : (" " + (warnings.length === 1 ? tr("Hinweis") : tr("Hinweise")))}
                 </span>
               </button>
               {showIssues &&
@@ -371,19 +374,19 @@ export function EditorPage({ formId }: { formId: string }) {
           )}
           {form.status !== "draft" && (
             <div className="hidden items-center gap-1 lg:flex">
-              <button className="icon-btn" aria-label="Öffentlichen Link kopieren" title={publicUrl} onClick={copyLink}>
+              <button className="icon-btn" aria-label={tr("Öffentlichen Link kopieren")} title={publicUrl} onClick={copyLink}>
                 <Copy size={16} />
               </button>
             </div>
           )}
           <MoreMenu
             items={[
-              { label: "Rückgängig", icon: <Undo2 size={16} />, run: undo, disabled: past.length === 0 },
-              { label: "Wiederholen", icon: <Redo2 size={16} />, run: redo, disabled: future.length === 0 },
+              { label: tr("Rückgängig"), icon: <Undo2 size={16} />, run: undo, disabled: past.length === 0 },
+              { label: tr("Wiederholen"), icon: <Redo2 size={16} />, run: redo, disabled: future.length === 0 },
               ...tools.map((t) => ({ label: t.label, icon: t.icon, run: t.to ? () => navigate(t.to!) : t.run! })),
               ...(form.status !== "draft"
                 ? [
-                    { label: "Öffentlichen Link kopieren", icon: <Copy size={16} />, run: copyLink },
+                    { label: tr("Öffentlichen Link kopieren"), icon: <Copy size={16} />, run: copyLink },
                   ]
                 : []),
             ]}
@@ -393,20 +396,19 @@ export function EditorPage({ formId }: { formId: string }) {
               className="btn-primary h-8 px-2 sm:px-3"
               disabled={publishing}
               onClick={publish}
-              aria-label="Änderungen veröffentlichen"
-              title={errors.length ? "Zuerst die Fehler beheben – der Prüfdialog zeigt, wo" : "Änderungen veröffentlichen"}
+              aria-label={tr("Änderungen veröffentlichen")}
+              title={errors.length ? tr("Zuerst die Fehler beheben – der Prüfdialog zeigt, wo") : tr("Änderungen veröffentlichen")}
             >
               <Upload size={15} aria-hidden="true" />
-              <span className="hidden sm:inline xl:hidden">Veröffentlichen</span>
-              <span className="hidden xl:inline">Änderungen veröffentlichen</span>
+              <span className="hidden sm:inline xl:hidden">{tr("Veröffentlichen")}</span>
+              <span className="hidden xl:inline">{tr("Änderungen veröffentlichen")}</span>
             </button>
           )}
           <span className="mx-0.5 hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
           {form.status === "draft" ? (
             // Noch nie veröffentlicht: ein klarer Knopf statt Offen/Geschlossen.
-            <button className="btn-primary h-8 px-2.5 sm:px-3" disabled={publishing} onClick={publish} title={errors.length ? "Zuerst die Fehler beheben – der Prüfdialog zeigt, wo" : undefined}>
-              <Upload size={15} aria-hidden="true" /> Veröffentlichen
-            </button>
+            <button className="btn-primary h-8 px-2.5 sm:px-3" disabled={publishing} onClick={publish} title={errors.length ? tr("Zuerst die Fehler beheben – der Prüfdialog zeigt, wo") : undefined}>
+              <Upload size={15} aria-hidden="true" /> {tr("Veröffentlichen")}</button>
           ) : (
             <OpenClosedToggle open={form.status === "live"} onChange={(open) => open !== (form.status === "live") && void toggleOpen()} />
           )}
@@ -416,9 +418,10 @@ export function EditorPage({ formId }: { formId: string }) {
       <nav
         ref={areasRef}
         onScroll={updateAreaFade}
-        aria-label="Bereiche des Editors"
+        aria-label={tr("Bereiche des Editors")}
         className={`flex shrink-0 items-center gap-1 overflow-x-auto md:relative md:z-20 border-b border-line bg-paper px-2 sm:px-3 ${areaFade.right ? "fade-r" : ""} ${areaFade.left ? "fade-l" : ""}`}
       >
+        <EditorLanguagePicker />
         {areas.map((a) => {
           const Icon = a.icon;
           const cls = `flex h-10 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm font-semibold ${current === a.id && !a.to ? "border-fobu text-ink" : "border-transparent text-mute hover:text-ink"}`;
@@ -434,7 +437,7 @@ export function EditorPage({ formId }: { formId: string }) {
         })}
         {area === "content" && mode === "edit" && (
           <button className={`ml-auto hidden h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm lg:flex ${outline ? "bg-fobu-tint text-fobu-deep" : "text-mute hover:text-ink"}`} aria-pressed={outline} onClick={toggleOutline}>
-            <ListTree size={15} aria-hidden="true" /> Übersicht
+            <ListTree size={15} aria-hidden="true" /> {uiText("Übersicht")}
           </button>
         )}
       </nav>
@@ -442,8 +445,8 @@ export function EditorPage({ formId }: { formId: string }) {
       {backup && (
         <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn-tint px-4 py-2 text-sm text-ink">
           <span>
-            Nicht gespeicherte Änderungen vom {new Date(backup.at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })} gefunden
-            {backup.revision !== form.revision ? " – das Formular wurde seitdem anderweitig geändert; Wiederherstellen ersetzt diesen neueren Stand" : ""}.
+            {uiText("Nicht gespeicherte Änderungen vom")} {new Date(backup.at).toLocaleString(uiRegion(), { dateStyle: "short", timeStyle: "short" })} {uiText("gefunden")}
+            {backup.revision !== form.revision ? (" " + uiText("– das Formular wurde seitdem anderweitig geändert; Wiederherstellen ersetzt diesen neueren Stand")) : ""}.
           </span>
           <button
             className="font-semibold underline"
@@ -452,7 +455,7 @@ export function EditorPage({ formId }: { formId: string }) {
               setBackup(null);
             }}
           >
-            Wiederherstellen
+            {tr("Wiederherstellen")}
           </button>
           <button
             className="text-xs underline"
@@ -461,7 +464,7 @@ export function EditorPage({ formId }: { formId: string }) {
               setBackup(null);
             }}
           >
-            Verwerfen
+            {tr("Verwerfen")}
           </button>
         </div>
       )}
@@ -470,7 +473,7 @@ export function EditorPage({ formId }: { formId: string }) {
         <div role={connectNote.ok ? "status" : "alert"} className={`flex items-center justify-center gap-2 px-4 py-2 text-sm ${connectNote.ok ? "bg-fobu-tint text-fobu-deep" : "bg-danger-tint text-danger"}`}>
           {connectNote.text}
           <button className="ml-2 text-xs underline" onClick={() => setConnectNote(null)}>
-            Ausblenden
+            {tr("Ausblenden")}
           </button>
         </div>
       )}
@@ -484,7 +487,7 @@ export function EditorPage({ formId }: { formId: string }) {
             </a>
           )}
           <button className="ml-2 text-xs underline" onClick={() => setNotice(null)}>
-            Ausblenden
+            {tr("Ausblenden")}
           </button>
         </div>
       )}
@@ -516,7 +519,7 @@ export function EditorPage({ formId }: { formId: string }) {
                 onRestored={(draft, revision) => {
                   load(draft);
                   setForm((f) => (f ? { ...f, draft, revision } : f));
-                  setNotice("Ältere Version als Entwurf übernommen – online bleibt alles, bis du veröffentlichst.");
+                  setNotice(uiText("Ältere Version als Entwurf übernommen – online bleibt alles, bis du veröffentlichst."));
                   select({ kind: "history" });
                 }}
               />
@@ -532,18 +535,19 @@ export function EditorPage({ formId }: { formId: string }) {
 
 /** Menü „Mehr“ für schmale Bildschirme: alle Werkzeuge mit Beschriftung. */
 function MoreMenu({ items }: { items: Array<{ label: string; icon: React.ReactNode; run: () => void; disabled?: boolean }> }) {
+  const tr = useEditorText();
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={btn} className="btn h-8 px-2 text-sm text-ink-soft hover:bg-black/5 sm:px-2.5" aria-haspopup="menu" aria-expanded={open} title="Mehr Werkzeuge" onClick={() => setOpen((v) => !v)}>
+      <button ref={btn} className="btn h-8 px-2 text-sm text-ink-soft hover:bg-black/5 sm:px-2.5" aria-haspopup="menu" aria-expanded={open} aria-label={tr("Mehr Werkzeuge")} title={tr("Mehr Werkzeuge")} onClick={() => setOpen((v) => !v)}>
         {/* Auf dem Smartphone nur das Symbol – der Titel bekommt mehr Platz. */}
         <MoreHorizontal size={17} className="sm:hidden" aria-hidden="true" />
-        <span className="sr-only sm:not-sr-only">Mehr</span>
-        <span className="sr-only"> Werkzeuge</span> <ChevronDown size={14} className="hidden sm:block" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">{tr("Mehr")}</span>
+        <ChevronDown size={14} className="hidden sm:block" aria-hidden="true" />
       </button>
       {open && (
-        <Floating anchor={btn.current} onClose={() => setOpen(false)} role="menu" label="Mehr Werkzeuge" className="w-64">
+        <Floating anchor={btn.current} onClose={() => setOpen(false)} role="menu" label={tr("Mehr Werkzeuge")} className="w-64">
           {items.map((it) => (
             <button
               key={it.label}
@@ -569,14 +573,15 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: React.ReactNo
 
 /** Speicherstand als Symbol neben dem Titel; Text für Screenreader und als Tooltip. */
 function SaveIndicator({ state }: { state: string }) {
+  const tr = useEditorText();
   const [Icon, text, cls] =
     state === "saving"
-      ? [LoaderCircle, "Speichert …", "animate-spin text-mute"]
+      ? [LoaderCircle, tr("Speichert …"), "animate-spin text-mute"]
       : state === "dirty"
-        ? [CloudUpload, "Ungespeicherte Änderungen", "text-mute"]
+        ? [CloudUpload, tr("Ungespeicherte Änderungen"), "text-mute"]
         : state === "error" || state === "conflict"
-          ? [CloudAlert, "Nicht gespeichert", "text-danger"]
-          : [CloudCheck, "Alle Änderungen gespeichert", "text-fobu"];
+          ? [CloudAlert, tr("Nicht gespeichert"), "text-danger"]
+          : [CloudCheck, tr("Alle Änderungen gespeichert"), "text-fobu"];
   return (
     <span className="inline-flex shrink-0 items-center" role="status" aria-live="polite" title={text}>
       <Icon size={16} className={cls} aria-hidden="true" />
@@ -590,6 +595,7 @@ function SaveIndicator({ state }: { state: string }) {
  * Der aktive Zustand ist immer beschriftet; die andere Seite erst ab mittlerer Breite (auf dem Smartphone nur das Tür-Symbol).
  */
 function OpenClosedToggle({ open, onChange }: { open: boolean; onChange: (open: boolean) => void }) {
+  const tr = useEditorText();
   const item = (value: boolean, Icon: LucideIcon, label: string, hint: string) => {
     const active = open === value;
     return (
@@ -604,9 +610,9 @@ function OpenClosedToggle({ open, onChange }: { open: boolean; onChange: (open: 
     );
   };
   return (
-    <div className="flex shrink-0 rounded-lg bg-desk p-0.5" role="group" aria-label="Antworten annehmen">
-      {item(true, DoorOpen, "Offen", open ? "Offen – nimmt Antworten an" : "Wieder öffnen – nimmt dann wieder Antworten an")}
-      {item(false, DoorClosed, "Geschlossen", open ? "Schließen – keine neuen Antworten mehr" : "Geschlossen – nimmt keine Antworten an")}
+    <div className="flex shrink-0 rounded-lg bg-desk p-0.5" role="group" aria-label={tr("Antworten annehmen")}>
+      {item(true, DoorOpen, tr("Offen"), open ? tr("Offen – nimmt Antworten an") : tr("Wieder öffnen – nimmt dann wieder Antworten an"))}
+      {item(false, DoorClosed, tr("Geschlossen"), open ? tr("Schließen – keine neuen Antworten mehr") : tr("Geschlossen – nimmt keine Antworten an"))}
     </div>
   );
 }

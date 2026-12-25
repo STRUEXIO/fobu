@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Config } from "../config";
 import { HttpError } from "../services";
 
@@ -20,7 +21,7 @@ export interface AiClient {
 export const disabledAi: AiClient = {
   enabled: false,
   async tool() {
-    throw new HttpError(503, "KI-Funktionen sind nicht eingerichtet (ANTHROPIC_API_KEY fehlt).");
+    throw new HttpError(503, uiText("KI-Funktionen sind nicht eingerichtet (ANTHROPIC_API_KEY fehlt)."));
   },
 };
 
@@ -50,19 +51,19 @@ export function createAiClient(cfg: Config, fetchImpl: typeof fetch = fetch): Ai
           }),
         });
       } catch (e) {
-        throw new HttpError(502, `KI nicht erreichbar: ${e instanceof Error ? e.message : String(e)}`);
+        throw new HttpError(502, uiText("KI nicht erreichbar: {0}", e instanceof Error ? e.message : String(e)));
       }
       if (!res.ok) {
         const detail = await res.text().catch(() => "");
         // Schlüssel nie ins Log oder an den Browser – nur Status und Fehlertyp.
         const type = /"type"\s*:\s*"([a-z_]+_error)"/.exec(detail)?.[1] ?? "";
-        const msg = res.status === 401 ? "KI-Schlüssel ungültig" : res.status === 429 ? "KI gerade ausgelastet – bitte gleich noch einmal versuchen" : `KI-Fehler (HTTP ${res.status}${type ? `, ${type}` : ""})`;
+        const msg = res.status === 401 ? uiText("KI-Schlüssel ungültig") : res.status === 429 ? uiText("KI gerade ausgelastet – bitte gleich noch einmal versuchen") : uiText("KI-Fehler (HTTP {0}{1})", res.status, type ? `, ${type}` : "");
         throw new HttpError(502, msg);
       }
       const data = (await res.json()) as { content?: Array<{ type: string; name?: string; input?: unknown }>; stop_reason?: string };
       const block = data.content?.find((b) => b.type === "tool_use" && b.name === call.toolName);
-      if (!block) throw new HttpError(502, "Die KI hat keine verwertbare Antwort geliefert.");
-      if (data.stop_reason === "max_tokens") throw new HttpError(502, "Die KI-Antwort war zu lang und wurde abgeschnitten – bitte die Beschreibung kürzen.");
+      if (!block) throw new HttpError(502, uiText("Die KI hat keine verwertbare Antwort geliefert."));
+      if (data.stop_reason === "max_tokens") throw new HttpError(502, uiText("Die KI-Antwort war zu lang und wurde abgeschnitten – bitte die Beschreibung kürzen."));
       return block.input as T;
     },
   };

@@ -1,8 +1,9 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 
-const dt = (s: string | null) => (s ? new Date(s).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "nie");
+const dt = (s: string | null) => (s ? new Date(s).toLocaleString(uiRegion(), { dateStyle: "short", timeStyle: "short" }) : uiText("nie"));
 
 /** API-Schlüssel für n8n, Skripte und eigene Auswertungen (nur Inhaber*innen). */
 export function ApiKeys() {
@@ -17,10 +18,10 @@ export function ApiKeys() {
   return (
     <section className="space-y-3 rounded-[var(--radius-card)] bg-paper p-5 shadow-[var(--shadow-paper)]" aria-labelledby="keys-h">
       <h2 id="keys-h" className="flex items-center gap-2 text-sm font-bold">
-        <KeyRound size={15} aria-hidden="true" /> API-Schlüssel
+        <KeyRound size={15} aria-hidden="true" /> {uiText("API-Schlüssel")}
       </h2>
       <p className="text-sm text-mute">
-        Für n8n, Skripte oder eigene Auswertungen: <code className="text-xs">Authorization: Bearer fobu_…</code> an <code className="text-xs">{location.origin}/api/v1/…</code>. Doku im Repo unter docs/05-api.md.
+        {uiText("Für n8n, Skripte oder eigene Auswertungen:")} <code className="text-xs">Authorization: Bearer fobu_…</code> {uiText("an")} <code className="text-xs">{location.origin}/api/v1/…</code>{uiText(". Doku im Repo unter docs/05-api.md.")}
       </p>
       {list.length > 0 && (
         <ul className="divide-y divide-line rounded-lg border border-line">
@@ -29,14 +30,14 @@ export function ApiKeys() {
               <div className="min-w-0 flex-1">
                 <div className="font-semibold">{k.name}</div>
                 <div className="text-xs text-mute">
-                  <code>{k.prefix}…</code> · {k.scope === "write" ? "lesen & schreiben" : "nur lesen"} · zuletzt benutzt: {dt(k.lastUsedAt)}
+                  <code>{k.prefix}…</code> · {k.scope === "write" ? uiText("lesen & schreiben") : uiText("nur lesen")} {uiText("· zuletzt benutzt:")} {dt(k.lastUsedAt)}
                 </div>
               </div>
               <button
                 className="icon-btn hover:text-danger"
-                aria-label={`Schlüssel ${k.name} zurückziehen`}
+                aria-label={uiText("Schlüssel {0} zurückziehen", k.name)}
                 onClick={async () => {
-                  if (!confirm(`Schlüssel „${k.name}“ zurückziehen? Automationen, die ihn nutzen, funktionieren danach nicht mehr.`)) return;
+                  if (!confirm(uiText("Schlüssel „{0}“ zurückziehen? Automationen, die ihn nutzen, funktionieren danach nicht mehr.", k.name))) return;
                   await api.deleteApiKey(k.id);
                   void load();
                 }}
@@ -58,22 +59,22 @@ export function ApiKeys() {
           void load();
         }}
       >
-        <input className="input min-w-48 flex-1" required placeholder="Wofür? z. B. n8n Monatsbericht" aria-label="Name des Schlüssels" value={name} onChange={(e) => setName(e.target.value)} />
-        <select className="input w-44" aria-label="Rechte" value={scope} onChange={(e) => setScope(e.target.value as "read" | "write")}>
-          <option value="read">Nur lesen</option>
-          <option value="write">Lesen & schreiben</option>
+        <input className="input min-w-48 flex-1" required placeholder={uiText("Wofür? z. B. n8n Monatsbericht")} aria-label={uiText("Name des Schlüssels")} value={name} onChange={(e) => setName(e.target.value)} />
+        <select className="input w-44" aria-label={uiText("Rechte")} value={scope} onChange={(e) => setScope(e.target.value as "read" | "write")}>
+          <option value="read">{uiText("Nur lesen")}</option>
+          <option value="write">{uiText("Lesen & schreiben")}</option>
         </select>
-        <button className="btn-outline">Schlüssel erstellen</button>
+        <button className="btn-outline">{uiText("Schlüssel erstellen")}</button>
       </form>
       {fresh && (
         <div role="status" className="space-y-2 rounded-md bg-warn-tint p-3 text-sm">
-          <p className="font-semibold text-warn">Jetzt kopieren – der Schlüssel wird nur dieses eine Mal angezeigt.</p>
+          <p className="font-semibold text-warn">{uiText("Jetzt kopieren – der Schlüssel wird nur dieses eine Mal angezeigt.")}</p>
           <div className="flex gap-1.5">
-            <input className="input font-mono text-xs" readOnly value={fresh} aria-label="Neuer API-Schlüssel" onFocus={(e) => e.currentTarget.select()} />
+            <input className="input font-mono text-xs" readOnly value={fresh} aria-label={uiText("Neuer API-Schlüssel")} onFocus={(e) => e.currentTarget.select()} />
             <button
               type="button"
               className="icon-btn shrink-0"
-              aria-label="Schlüssel kopieren"
+              aria-label={uiText("Schlüssel kopieren")}
               onClick={() =>
                 navigator.clipboard
                   ?.writeText(fresh)

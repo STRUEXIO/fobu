@@ -4,15 +4,15 @@
 
 ## A workshop in five minutes
 
-1. Open **Neues Formular**. Choose a blank form or a workshop template. Name it “Saturday workshop”. Start with one page for the session and a second for contact details. Tell visitors how long the form takes and what happens after submission.
+1. Open **New form**. Choose a blank form or a workshop template. Name it “Saturday workshop”. Start with one page for the session and a second for contact details. Tell visitors how long the form takes and what happens after submission.
 
 2. Add a single choice with “Morning” and “Afternoon”. Make it required. Select the question in the canvas to edit its label, help text and options. Use the outline to check reading order after moving blocks. For a long set of options, use list import and check the first and last entries.
 
-3. Add a required email field and a yes/no question about equipment. Add a short text field for the equipment requested. Under **Nur zeigen, wenn**, select the yes/no question and the affirmative answer. Make the detail required and try both paths. A visitor declining equipment should reach the end without entering a detail.
+3. Add a required email field and a yes/no question about equipment. Add a short text field for the equipment requested. Under **Only show if**, select the yes/no question and the affirmative answer. Make the detail required and try both paths. A visitor declining equipment should reach the end without entering a detail.
 
 4. Save, preview at phone width, then return to the editor. Use the field reference to choose more precise controls. Keep field keys stable once a spreadsheet or workflow depends on them.
 
-![Survey editor with a selected question](../screenshots/editor.png)
+![Survey editor with a selected question](images/field.png)
 
 ## Logic, calculations and outcomes
 
@@ -24,7 +24,7 @@ For a scored quiz assign points to answers, calculate a total and choose an end 
 
 Choose a theme, check contrast and give essential images alternative text. Translate labels, options, validation hints and closing text together. Walk through each language using only the keyboard. Save reusable blocks in the library. Before a major change, review versions and record which version is live. Check any restored draft in preview before publishing again.
 
-![Responsive preview with sample questions](../screenshots/preview.png)
+![Public form at phone width](images/mobile.png)
 
 ---
 

@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { CHOICE_FIELD_TYPES, type Ending, type FormDefinition, isField } from "@fobu/schema";
 import { type ConditionContext, evaluateCondition } from "./conditions";
 import { ExpressionError, type ExpressionScope, evaluateExpression, isEmptyValue, toNumber, toText } from "./expression";
@@ -87,7 +88,7 @@ export function computeFlow(def: FormDefinition, input: FlowInput): FlowState {
   while (pageIndex !== null) {
     const page = def.pages[pageIndex]!;
     if (visited.has(page.id)) {
-      issues.push({ code: "loop_detected", message: `Seite „${page.title ?? page.id}“ wird erneut erreicht`, pageId: page.id });
+      issues.push({ code: "loop_detected", message: uiText("Seite „{0}“ wird erneut erreicht", page.title ?? page.id), pageId: page.id });
       break;
     }
     visited.add(page.id);
@@ -119,7 +120,7 @@ export function computeFlow(def: FormDefinition, input: FlowInput): FlowState {
         if (action.type === "set_variable") {
           const type = declaredVars.get(action.variable);
           if (!type) {
-            issues.push({ code: "unknown_variable", message: `Variable „${action.variable}“ ist nicht deklariert`, pageId: page.id, ruleId: rule.id });
+            issues.push({ code: "unknown_variable", message: uiText("Variable „{0}“ ist nicht deklariert", action.variable), pageId: page.id, ruleId: rule.id });
             continue;
           }
           try {
@@ -142,11 +143,11 @@ export function computeFlow(def: FormDefinition, input: FlowInput): FlowState {
         if (e) {
           ending = e;
           nextIndex = null;
-        } else issues.push({ code: "invalid_jump", message: "Sprungziel-Endseite existiert nicht", pageId: page.id });
+        } else issues.push({ code: "invalid_jump", message: uiText("Sprungziel-Endseite existiert nicht"), pageId: page.id });
       } else {
         const target = idx.pageById.get(jump.to.pageId);
         if (target && target.index > pageIndex) nextIndex = target.index;
-        else issues.push({ code: "invalid_jump", message: "Sprünge sind nur zu späteren Seiten erlaubt", pageId: page.id });
+        else issues.push({ code: "invalid_jump", message: uiText("Sprünge sind nur zu späteren Seiten erlaubt"), pageId: page.id });
       }
     }
     pageIndex = nextIndex;

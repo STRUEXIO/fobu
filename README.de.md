@@ -23,7 +23,7 @@ Lade **docker-compose.yml** und **init-env.sh** aus demselben Release herunter. 
 2. Starte `docker compose up -d` und prüfe `docker compose ps`.
 3. Öffne http://localhost:8080/app/ und melde dich mit ADMIN_EMAIL und ADMIN_PASSWORD an. Wähle **Neues Formular**, ergänze eine Pflichtfrage und prüfe die Vorschau. Öffne das Formular für Antworten und teste den Link in einem privaten Browserfenster. Unter **Antworten** siehst du die Eingabe.
 
-Compose verwendet ghcr.io/struexio/fobu-api:0.1.2 und ghcr.io/struexio/fobu-web:0.1.2. Vor dem ersten Release baust du die Images mit `docker compose -f docker-compose.build.yml up -d --build` selbst. Mit FOBU_PORT änderst du den externen Port. [Hinweise zu Portainer, HTTPS und Backups](docs/guide/operations.de.md).
+Compose verwendet ghcr.io/struexio/fobu-api:0.2.0 und ghcr.io/struexio/fobu-web:0.2.0. Vor dem ersten Release baust du die Images mit `docker compose -f docker-compose.build.yml up -d --build` selbst. Mit FOBU_PORT änderst du den externen Port. [Hinweise zu Portainer, HTTPS und Backups](docs/guide/operations.de.md).
 
 FoBu gibt es auch [als Abo bei STRUEX](https://fobu-app.de).
 

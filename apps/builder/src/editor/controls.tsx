@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { Draft } from "immer";
@@ -97,7 +98,7 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
         <button className="btn-ghost h-8 px-2 md:w-8 md:px-0" onClick={onClose}>
           <X size={16} aria-hidden="true" />
           {/* Mobil sichtbar beschriftet, am Desktop nur für Screenreader */}
-          <span className="md:sr-only">Zurück zum Formular</span>
+          <span className="md:sr-only">{uiText("Zurück zum Formular")}</span>
         </button>
       </header>
       <div className="flex-1 overflow-y-auto">{children}</div>

@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LintIssue } from "@fobu/engine";
 import type { FormDefinition } from "@fobu/schema";
@@ -97,12 +98,12 @@ export function useDraftSaver(formId: string, initialRevision: number | null, on
       if (e instanceof ApiError && e.status === 409 && e.body.conflict) {
         blocked.current = true;
         setState("conflict");
-        setError("Das Formular wurde inzwischen in einem anderen Tab oder von einer anderen Person geändert.");
+        setError(uiText("Das Formular wurde inzwischen in einem anderen Tab oder von einer anderen Person geändert."));
         return "failed";
       }
       setState("error");
       const issues = e instanceof ApiError ? (e.body.issues as Array<{ path: string; message: string }> | undefined) : undefined;
-      setError(issues?.[0] ? `${issues[0].path}: ${issues[0].message}` : e instanceof ApiError ? e.message : "Speichern fehlgeschlagen.");
+      setError(issues?.[0] ? `${issues[0].path}: ${issues[0].message}` : e instanceof ApiError ? e.message : uiText("Speichern fehlgeschlagen."));
       return "failed";
     }
   }, [formId]);
@@ -152,7 +153,7 @@ export function useDraftSaver(formId: string, initialRevision: number | null, on
         return flush().then(
           (ok) =>
             ok ||
-            window.confirm("Deine letzten Änderungen konnten nicht gespeichert werden. Trotzdem verlassen? Eine Sicherung bleibt in diesem Browser und wird beim nächsten Öffnen angeboten."),
+            window.confirm(uiText("Deine letzten Änderungen konnten nicht gespeichert werden. Trotzdem verlassen? Eine Sicherung bleibt in diesem Browser und wird beim nächsten Öffnen angeboten.")),
         );
       }),
     [flush],

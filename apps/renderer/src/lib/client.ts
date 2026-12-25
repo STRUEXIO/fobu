@@ -116,21 +116,21 @@ export class PasswordRequiredError extends Error {
     readonly title: string,
     readonly theme: FormDefinition["theme"],
   ) {
-    super("Passwort nötig");
+    super();
     this.name = "PasswordRequiredError";
   }
 }
 
 export class InviteRequiredError extends Error {
   constructor(readonly title: string) {
-    super("Einladung nötig");
+    super();
     this.name = "InviteRequiredError";
   }
 }
 
 export class FormNotFoundError extends Error {
   constructor() {
-    super("Formular nicht gefunden");
+    super();
     this.name = "FormNotFoundError";
   }
 }
@@ -239,7 +239,7 @@ export class HttpClient implements FormClient {
     body.append("file", file);
     body.append("fieldId", fieldId);
     const res = await fetch(`${this.base}/public/versions/${encodeURIComponent(versionId)}/uploads`, { method: "POST", body, headers: this.headers() });
-    if (!res.ok) throw new Error(`Upload fehlgeschlagen (HTTP ${res.status})`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as FileRef;
   }
 

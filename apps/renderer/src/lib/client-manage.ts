@@ -1,3 +1,4 @@
+import { uiText } from "./standaloneLanguage";
 import type { AnswerIssue } from "@fobu/engine";
 import type { FileRef } from "@fobu/schema";
 import { emailCodeApi, type FormClient, type LookupFieldDef, type OutgoingSubmission, publicLookup, type SubmitResult } from "./client";
@@ -49,7 +50,7 @@ export class ManageClient implements FormClient {
     body.append("file", file);
     body.append("fieldId", fieldId);
     const res = await fetch(`/api/v1/public/manage/${encodeURIComponent(this.token)}/uploads`, { method: "POST", body });
-    if (!res.ok) throw new Error(`Upload fehlgeschlagen (HTTP ${res.status})`);
+    if (!res.ok) throw new Error(uiText("Upload fehlgeschlagen (HTTP {0})", res.status));
     return (await res.json()) as FileRef;
   }
 

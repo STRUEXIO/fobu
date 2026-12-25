@@ -4,6 +4,11 @@ import { convertField, convertibleTypes, guessFieldType } from "../src/lib/field
 
 describe("Fragetyp erraten", () => {
   it.each([
+    ["Email address", "email"],
+    ["Your phone number", "phone"],
+    ["How would you rate the workshop?", "rating"],
+    ["Would you attend again?", "yes_no"],
+    ["How many guests?", "number"],
     ["Deine E-Mail-Adresse", "email"],
     ["E-Mail", "email"],
     ["Telefonnummer", "phone"],

@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import type { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -29,8 +30,8 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
    */
   function assertCheckinAllowed(status: string, checkedIn: boolean, allowWaitlist: boolean) {
     if (!checkedIn) return;
-    if (status === "cancelled") throw new HttpError(409, "Diese Anmeldung wurde storniert.", { reason: "cancelled" });
-    if (status === "waitlist" && !allowWaitlist) throw new HttpError(409, "Diese Person steht auf der Warteliste. Einchecken nur mit ausdrücklicher Bestätigung.", { reason: "waitlist" });
+    if (status === "cancelled") throw new HttpError(409, uiText("Diese Anmeldung wurde storniert."), { reason: "cancelled" });
+    if (status === "waitlist" && !allowWaitlist) throw new HttpError(409, uiText("Diese Person steht auf der Warteliste. Einchecken nur mit ausdrücklicher Bestätigung."), { reason: "waitlist" });
   }
 
   async function setCheckin(subId: string, checkedIn: boolean) {
@@ -45,7 +46,7 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
   /** Landeseite eines gescannten Tickets – nur für angemeldete Teammitglieder. */
   admin.get("/checkin/:code", async (c) => {
     const code = c.req.param("code").toUpperCase();
-    if (!isCheckinCode(code)) throw new HttpError(404, "Ungültiger Code");
+    if (!isCheckinCode(code)) throw new HttpError(404, uiText("Ungültiger Code"));
     const [row] = await db
       .select({ sub: schema.submissions, form: schema.forms, version: schema.formVersions })
       .from(schema.submissions)
@@ -53,7 +54,7 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .innerJoin(schema.formVersions, eq(schema.formVersions.id, schema.submissions.versionId))
       .where(and(eq(schema.submissions.checkinCode, code), eq(schema.forms.workspaceId, c.get("user").workspaceId)))
       .limit(1);
-    if (!row) throw new HttpError(404, "Zu diesem Code gibt es keine Anmeldung (oder sie gehört zu einem anderen Arbeitsbereich).");
+    if (!row) throw new HttpError(404, uiText("Zu diesem Code gibt es keine Anmeldung (oder sie gehört zu einem anderen Arbeitsbereich)."));
     await formFor(c, "responses", row.form.id);
     const def = normalizeStored(row.version.definition);
     return c.json({ formId: row.form.id, formTitle: def.title, ...attendeeView(def, row.sub) });
@@ -68,7 +69,7 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .innerJoin(schema.forms, eq(schema.forms.id, schema.submissions.formId))
       .where(and(eq(schema.submissions.checkinCode, code), eq(schema.forms.workspaceId, c.get("user").workspaceId)))
       .limit(1);
-    if (!row) throw new HttpError(404, "Code nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Code nicht gefunden"));
     await formFor(c, "responses", row.formId);
     const checkedIn = body?.checkedIn !== false;
     assertCheckinAllowed(row.status, checkedIn, body?.allowWaitlist === true);
@@ -99,7 +100,7 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
       .select({ id: schema.submissions.id, status: schema.submissions.status, checkedInAt: schema.submissions.checkedInAt })
       .from(schema.submissions)
       .where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)));
-    if (!row) throw new HttpError(404, "Antwort nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Antwort nicht gefunden"));
     const body = (await json(c)) as { checkedIn?: boolean; allowWaitlist?: boolean };
     const checkedIn = body?.checkedIn !== false;
     assertCheckinAllowed(row.status, checkedIn, body?.allowWaitlist === true);
@@ -120,10 +121,10 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
         .toLowerCase()
         .replace(/^https?:\/\//, "")
         .replace(/\/.*$/, "");
-      if (!/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) throw new HttpError(400, "Bitte eine gültige Domain angeben, z. B. anmeldung.example.org");
-      if (domain === new URL(config.PUBLIC_BASE_URL).hostname) throw new HttpError(400, "Das ist die Hauptadresse von Fobu – bitte eine eigene (Sub-)Domain wählen.");
+      if (!/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) throw new HttpError(400, uiText("Bitte eine gültige Domain angeben, z. B. anmeldung.example.org"));
+      if (domain === new URL(config.PUBLIC_BASE_URL).hostname) throw new HttpError(400, uiText("Das ist die Hauptadresse von Fobu – bitte eine eigene (Sub-)Domain wählen."));
       const [taken] = await db.select({ id: schema.forms.id }).from(schema.forms).where(eq(schema.forms.customDomain, domain)).limit(1);
-      if (taken && taken.id !== form.id) throw new HttpError(409, "Diese Domain ist schon einem anderen Formular zugeordnet.");
+      if (taken && taken.id !== form.id) throw new HttpError(409, uiText("Diese Domain ist schon einem anderen Formular zugeordnet."));
     }
     await db.update(schema.forms).set({ customDomain: domain }).where(eq(schema.forms.id, form.id));
     await audit(c, "form.domain", { type: "form", id: form.id, label: form.title }, undefined);
@@ -135,7 +136,7 @@ export function registerCheckinRoutes(admin: Hono<Env>, ctx: RouteCtx) {
     const user = c.get("user");
     const form = await formFor(c, "manage");
     const body = z.object({ password: z.string().min(4, "Mindestens 4 Zeichen").max(200).nullable() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültiges Passwort");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültiges Passwort"));
     await db
       .update(schema.forms)
       .set({ accessPasswordHash: body.data.password ? await hashPassword(body.data.password) : null })

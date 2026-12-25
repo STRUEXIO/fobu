@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Braces } from "lucide-react";
@@ -27,11 +28,11 @@ const plain = (s: string) => s.replace(/\{\{[^}]*\}\}/g, "…").replace(/\*\*|__
 /** Was eingesetzt wird: Fragen (in Formularreihenfolge), Variablen, URL-Parameter. */
 export function placeholderOptions(def: FormDefinition | null): PlaceholderOption[] {
   if (!def) return [];
-  const fields = indexForm(def).fields.map((f) => ({ scope: "field" as const, name: f.key, label: plain(f.label) || f.key, group: "Antworten" }));
+  const fields = indexForm(def).fields.map((f) => ({ scope: "field" as const, name: f.key, label: plain(f.label) || f.key, group: uiText("Antworten") }));
   const vars = [...def.variables.map((v) => v.name), ...(def.scoring.enabled ? [def.scoring.variable] : [])]
     .filter((v, i, a) => a.indexOf(v) === i)
-    .map((name) => ({ scope: "var" as const, name, label: name, group: "Variablen" }));
-  const hidden = def.hiddenFields.map((h) => ({ scope: "hidden" as const, name: h.name, label: h.name, group: "Aus dem Link (URL-Parameter)" }));
+    .map((name) => ({ scope: "var" as const, name, label: name, group: uiText("Variablen") }));
+  const hidden = def.hiddenFields.map((h) => ({ scope: "hidden" as const, name: h.name, label: h.name, group: uiText("Aus dem Link (URL-Parameter)") }));
   return [...fields, ...vars, ...hidden];
 }
 
@@ -43,8 +44,8 @@ export function placeholderLabel(def: FormDefinition | null, scope: string, name
 /** Text mit Platzhaltern so zeigen, wie Einsteiger ihn lesen: „Hallo «Vorname»!“ */
 export function readablePlaceholders(def: FormDefinition | null, text: string): string {
   return text.replace(PLACEHOLDER_RE, (_m, scope: string, name: string, fb?: string) => {
-    const label = placeholderLabel(def, scope, name) ?? `unbekannt: ${name}`;
-    return `«${label}${fb?.trim() ? ` – sonst „${fb.trim()}“` : ""}»`;
+    const label = placeholderLabel(def, scope, name) ?? uiText("unbekannt: {0}", name);
+    return `«${label}${fb?.trim() ? (" " + uiText("– sonst „{0}“", fb.trim())) : ""}»`;
   });
 }
 
@@ -69,14 +70,14 @@ export function PlaceholderMenu({ anchor, onPick, onClose }: { anchor: HTMLEleme
     <div
       ref={ref}
       role="dialog"
-      aria-label="Antwort einsetzen"
+      aria-label={uiText("Antwort einsetzen")}
       className="fixed z-[60] w-72 rounded-[var(--radius-card)] border border-line bg-paper p-2 text-sm shadow-xl"
       style={{ top, left }}
       onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}
     >
-      <p className="mb-1.5 px-1 text-xs text-mute">Setzt später die Angabe der ausfüllenden Person ein – z. B. ihren Vornamen.</p>
-      <input className="input mb-1 h-8" autoFocus placeholder="Suchen …" aria-label="Platzhalter suchen" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="max-h-60 overflow-auto" role="listbox" aria-label="Platzhalter">
+      <p className="mb-1.5 px-1 text-xs text-mute">{uiText("Setzt später die Angabe der ausfüllenden Person ein – z. B. ihren Vornamen.")}</p>
+      <input className="input mb-1 h-8" autoFocus placeholder={uiText("Suchen …")} aria-label={uiText("Platzhalter suchen")} value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="max-h-60 overflow-auto" role="listbox" aria-label={uiText("Platzhalter")}>
         {options.map((o) => {
           const head = o.group !== lastGroup ? ((lastGroup = o.group), o.group) : null;
           return (
@@ -89,7 +90,7 @@ export function PlaceholderMenu({ anchor, onPick, onClose }: { anchor: HTMLEleme
             </li>
           );
         })}
-        {!options.length && <li className="px-2 py-3 text-mute">{q ? "Nichts gefunden." : "Noch keine Fragen im Formular."}</li>}
+        {!options.length && <li className="px-2 py-3 text-mute">{q ? uiText("Nichts gefunden.") : uiText("Noch keine Fragen im Formular.")}</li>}
       </ul>
     </div>,
     document.body,
@@ -116,7 +117,7 @@ export function InsertPlaceholderButton({ target, value, onChange, className = "
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
-        <Braces size={13} aria-hidden="true" /> Antwort einsetzen
+        <Braces size={13} aria-hidden="true" /> {uiText("Antwort einsetzen")}
       </button>
       {open && btn.current && (
         <PlaceholderMenu
@@ -144,7 +145,7 @@ export function InsertPlaceholderButton({ target, value, onChange, className = "
 export function PlaceholderPreview({ text, className = "" }: { text: string; className?: string }) {
   const def = useEditor((s) => s.def);
   if (!text.includes("{{")) return null;
-  return <p className={`text-xs text-mute ${className}`}>Wird angezeigt als: {readablePlaceholders(def, text)}</p>;
+  return <p className={`text-xs text-mute ${className}`}>{uiText("Wird angezeigt als:")} {readablePlaceholders(def, text)}</p>;
 }
 
 /** Einzeiliges Feld mit „Antwort einsetzen“ und lesbarer Vorschau (z. B. Betreff einer E-Mail). */

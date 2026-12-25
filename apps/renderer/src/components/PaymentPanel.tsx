@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/standaloneLanguage";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Theme } from "@fobu/schema";
 import { themeToCssVars } from "../lib/theme";
@@ -18,23 +19,23 @@ interface PaymentView {
 }
 
 const METHOD_LABEL = (methods: PaymentView["methods"]) => ({
-  stripe: "Online bezahlen (Karte, Apple Pay, Google Pay, SEPA …)",
-  mollie: methods.includes("stripe") ? "Online bezahlen über Mollie (PayPal, SEPA, Karte …)" : "Online bezahlen (PayPal, SEPA, Karte …)",
-  transfer: "Per Überweisung bezahlen",
+  stripe: uiText("Online bezahlen (Karte, Apple Pay, Google Pay, SEPA …)"),
+  mollie: methods.includes("stripe") ? uiText("Online bezahlen über Mollie (PayPal, SEPA, Karte …)") : uiText("Online bezahlen (PayPal, SEPA, Karte …)"),
+  transfer: uiText("Per Überweisung bezahlen"),
 });
 
 const STATUS_TEXT: Record<PaymentView["status"], string> = {
   open: "",
-  pending: "Die Zahlung wird gerade bestätigt. Das kann bei Lastschrift einige Tage dauern – du bekommst eine Mail, sobald sie da ist.",
-  paid: "Bezahlt – vielen Dank!",
-  failed: "Die Zahlung hat nicht geklappt. Bitte versuch es noch einmal oder wähle eine andere Zahlart.",
-  canceled: "Die Zahlung wurde abgebrochen. Du kannst es jederzeit noch einmal versuchen.",
-  expired: "Die Bezahlseite ist abgelaufen. Bitte starte die Zahlung neu.",
-  refunded: "Der Betrag wurde erstattet.",
-  partially_refunded: "Ein Teil des Betrags wurde erstattet.",
+  get pending() { return uiText("Die Zahlung wird gerade bestätigt. Das kann bei Lastschrift einige Tage dauern – du bekommst eine Mail, sobald sie da ist."); },
+  get paid() { return uiText("Bezahlt – vielen Dank!"); },
+  get failed() { return uiText("Die Zahlung hat nicht geklappt. Bitte versuch es noch einmal oder wähle eine andere Zahlart."); },
+  get canceled() { return uiText("Die Zahlung wurde abgebrochen. Du kannst es jederzeit noch einmal versuchen."); },
+  get expired() { return uiText("Die Bezahlseite ist abgelaufen. Bitte starte die Zahlung neu."); },
+  get refunded() { return uiText("Der Betrag wurde erstattet."); },
+  get partially_refunded() { return uiText("Ein Teil des Betrags wurde erstattet."); },
 };
 
-const fmtDate = (iso: string) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long" }).format(new Date(iso));
+const fmtDate = (iso: string) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "long" }).format(new Date(iso));
 const groupIban = (iban: string) => iban.replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
 
 /**
@@ -51,11 +52,11 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
 
   const load = async () => {
     const r = await fetch(`/api/v1/public/payments/${encodeURIComponent(token)}`).catch(() => null);
-    if (!r?.ok) return setError(r?.status === 404 ? "Diese Zahlung wurde nicht gefunden." : "Laden fehlgeschlagen. Bitte später erneut versuchen.");
+    if (!r?.ok) return setError(r?.status === 404 ? uiText("Diese Zahlung wurde nicht gefunden.") : uiText("Laden fehlgeschlagen. Bitte später erneut versuchen."));
     setData((await r.json()) as PaymentView);
   };
   useEffect(() => {
-    if (standalone) document.title = "Bezahlen";
+    if (standalone) document.title = uiText("Bezahlen");
     void load();
   }, []);
   // Nach der Rückkehr aus dem Checkout kurz nachfragen, bis der Anbieter bestätigt hat.
@@ -78,7 +79,7 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
     const b = (await r?.json().catch(() => ({}))) as { url?: string; message?: string } & Partial<PaymentView>;
     if (!r?.ok) {
       setBusy(false);
-      return setError(b?.message ?? "Das hat nicht geklappt. Bitte erneut versuchen.");
+      return setError(b?.message ?? uiText("Das hat nicht geklappt. Bitte erneut versuchen."));
     }
     if (b.url) return window.location.assign(b.url);
     setBusy(false);
@@ -96,7 +97,7 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
       {data && (
         <>
           <h2 id="fb-payment-title" class="fb-page-title" tabIndex={-1} ref={heading}>
-            {data.status === "paid" ? "Bezahlt" : blocked ? data.amount : `Zu zahlen: ${data.amount}`}
+            {data.status === "paid" ? uiText("Bezahlt") : blocked ? data.amount : uiText("Zu zahlen: {0}", data.amount)}
           </h2>
           {standalone && <p class="fb-page-desc">{data.title}</p>}
           <dl class="fb-summary-list">
@@ -108,7 +109,7 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
             ))}
             <div>
               <dt>
-                <strong>Gesamt</strong>
+                <strong>{uiText("Gesamt")}</strong>
               </dt>
               <dd>
                 <strong>{data.amount}</strong>
@@ -117,7 +118,7 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
           </dl>
           {blocked ? (
             <p class="fb-banner" role="status">
-              {data.cancelled ? "Diese Anmeldung wurde storniert – es ist nichts mehr zu bezahlen." : "Du stehst auf der Warteliste. Bezahlen kannst du, sobald du nachrückst – wir schicken dir dann den Link."}
+              {data.cancelled ? uiText("Diese Anmeldung wurde storniert – es ist nichts mehr zu bezahlen.") : uiText("Du stehst auf der Warteliste. Bezahlen kannst du, sobald du nachrückst – wir schicken dir dann den Link.")}
             </p>
           ) : (
             STATUS_TEXT[data.status] && (
@@ -129,11 +130,11 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
           {!blocked && data.provider === "transfer" && data.transfer && data.status !== "paid" && (
             <div class="fb-banner fb-transfer">
               <p>
-                Bitte überweise <strong>{data.amount}</strong> bis {fmtDate(data.transfer.dueDate)}:
+                {uiText("Bitte überweise")} <strong>{data.amount}</strong> {uiText("bis")} {fmtDate(data.transfer.dueDate)}:
               </p>
               <dl class="fb-summary-list">
                 <div>
-                  <dt>Empfänger</dt>
+                  <dt>{uiText("Empfänger")}</dt>
                   <dd>{data.transfer.holder}</dd>
                 </div>
                 <div>
@@ -147,7 +148,7 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
                   </div>
                 )}
                 <div>
-                  <dt>Verwendungszweck</dt>
+                  <dt>{uiText("Verwendungszweck")}</dt>
                   <dd>
                     <strong>{data.transfer.reference}</strong>{" "}
                     <button
@@ -155,12 +156,12 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
                       class="fb-linkbtn"
                       onClick={() => void navigator.clipboard?.writeText(data.transfer!.reference).then(() => setCopied(true), () => {})}
                     >
-                      {copied ? "Kopiert" : "Kopieren"}
+                      {copied ? uiText("Kopiert") : uiText("Kopieren")}
                     </button>
                   </dd>
                 </div>
               </dl>
-              <p class="fb-hint">Bitte den Verwendungszweck genau so angeben – damit ordnen wir die Zahlung zu.</p>
+              <p class="fb-hint">{uiText("Bitte den Verwendungszweck genau so angeben – damit ordnen wir die Zahlung zu.")}</p>
             </div>
           )}
           {!blocked && ["open", "failed", "canceled", "expired"].includes(data.status) && data.provider !== "transfer" && (
@@ -170,12 +171,12 @@ export function PaymentPanel({ token, standalone }: { token: string; standalone?
                   {METHOD_LABEL(data.methods)[m]}
                 </button>
               ))}
-              {!data.methods.length && <p class="fb-hint">Bezahlen ist gerade nicht möglich. Bitte wende dich an die Veranstaltenden.</p>}
+              {!data.methods.length && <p class="fb-hint">{uiText("Bezahlen ist gerade nicht möglich. Bitte wende dich an die Veranstaltenden.")}</p>}
             </div>
           )}
           {!blocked && data.provider === "transfer" && data.status !== "paid" && data.methods.some((m) => m !== "transfer") && (
             <p class="fb-hint">
-              Lieber online?{" "}
+              {uiText("Lieber online?")}{" "}
               {data.methods
                 .filter((m) => m !== "transfer")
                 .map((m) => (

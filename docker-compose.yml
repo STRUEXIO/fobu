@@ -11,7 +11,7 @@ services:
       retries: 20
 
   api:
-    image: ghcr.io/struexio/fobu-api:0.1.2
+    image: ghcr.io/struexio/fobu-api:0.2.0
     depends_on: { postgres: { condition: service_healthy } }
     environment:
       DATABASE_URL: postgresql://fobu:${POSTGRES_PASSWORD:?Run init-env.sh}@postgres:5432/fobu
@@ -24,7 +24,7 @@ services:
     volumes: [uploads:/data]
 
   web:
-    image: ghcr.io/struexio/fobu-web:0.1.2
+    image: ghcr.io/struexio/fobu-web:0.2.0
     environment:
       API_UPSTREAM: "${API_UPSTREAM:-api:3000}"
       NGINX_RESOLVER: "${NGINX_RESOLVER:-127.0.0.11}"

@@ -1,3 +1,4 @@
+import { uiText, withLanguage, uiRegion } from "../uiLanguage";
 import { and, eq, sql } from "drizzle-orm";
 import { type FormDefinition } from "@fobu/schema";
 import { formatAnswer, indexForm } from "@fobu/engine";
@@ -23,8 +24,8 @@ const plain = (s: string) => s.replace(/\{\{[^}]*\}\}/g, "…").replace(/\*\*|\*
 
 /** Metadaten, die zusätzlich zu den Feldern übertragen werden können. */
 export const META_SOURCES: Array<{ source: string; label: string }> = [
-  { source: "meta:submittedAt", label: "Eingereicht am" },
-  { source: "meta:id", label: "Antwort-ID" },
+  { source: "meta:submittedAt", get label() { return uiText("Eingereicht am"); } },
+  { source: "meta:id", get label() { return uiText("Antwort-ID"); } },
   { source: "meta:status", label: "Status" },
 ];
 
@@ -32,7 +33,7 @@ export const META_SOURCES: Array<{ source: string; label: string }> = [
 export function defaultMapping(def: FormDefinition, type: IntegrationType): MappingRow[] {
   const fields = indexForm(def).fields.filter((f) => f.type !== "signature");
   if (type === "google_sheets" || type === "excel") {
-    return [{ source: "meta:submittedAt", target: "Eingereicht am" }, ...fields.map((f) => ({ source: `field:${f.key}`, target: plain(f.label).slice(0, 100) || f.key })), { source: "meta:id", target: "Antwort-ID" }];
+    return [{ source: "meta:submittedAt", target: uiText("Eingereicht am") }, ...fields.map((f) => ({ source: `field:${f.key}`, target: plain(f.label).slice(0, 100) || f.key })), { source: "meta:id", target: uiText("Antwort-ID") }];
   }
   // CRM: E-Mail ist Pflicht; Namen und Telefon nach Key/Typ erraten.
   const guess = (re: RegExp) => fields.find((f) => re.test(`${f.key} ${f.label}`.toLowerCase()));
@@ -52,7 +53,7 @@ export function defaultMapping(def: FormDefinition, type: IntegrationType): Mapp
 }
 
 const STATUS: Record<string, string> = { confirmed: "bestätigt", waitlist: "Warteliste", cancelled: "storniert" };
-const berlin = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+const berlin = () => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
 
 /** Lesbare Werte nach Zielnamen – mit der Fassung formatiert, mit der geantwortet wurde. */
 export function buildRow(
@@ -60,20 +61,22 @@ export function buildRow(
   sub: { id: string; createdAt: Date; status: string; answers: Record<string, unknown>; other: Record<string, string>; hidden: Record<string, string>; variables: Record<string, unknown> },
   mapping: MappingRow[],
 ): Record<string, string> {
-  const idx = indexForm(def);
-  const row: Record<string, string> = {};
-  for (const m of mapping) {
-    const [kind, ref = ""] = m.source.split(/:(.*)/s) as [string, string | undefined];
-    let v = "";
-    if (kind === "field") {
-      const f = idx.fieldByKey.get(ref);
-      v = f ? formatAnswer(f, sub.answers[f.id], sub.other[f.id]) : "";
-    } else if (kind === "meta") v = ref === "submittedAt" ? berlin.format(sub.createdAt) : ref === "id" ? sub.id : ref === "status" ? (STATUS[sub.status] ?? sub.status) : "";
-    else if (kind === "hidden") v = sub.hidden[ref] ?? "";
-    else if (kind === "var") v = sub.variables[ref] === undefined ? "" : String(sub.variables[ref]);
-    if (m.target.trim()) row[m.target.trim()] = v;
-  }
-  return row;
+  return withLanguage(def.settings.language, () => {
+    const idx = indexForm(def);
+    const row: Record<string, string> = {};
+    for (const m of mapping) {
+      const [kind, ref = ""] = m.source.split(/:(.*)/s) as [string, string | undefined];
+      let v = "";
+      if (kind === "field") {
+        const f = idx.fieldByKey.get(ref);
+        v = f ? formatAnswer(f, sub.answers[f.id], sub.other[f.id]) : "";
+      } else if (kind === "meta") v = ref === "submittedAt" ? berlin().format(sub.createdAt) : ref === "id" ? sub.id : ref === "status" ? (uiText(STATUS[sub.status] ?? sub.status)) : "";
+      else if (kind === "hidden") v = sub.hidden[ref] ?? "";
+      else if (kind === "var") v = sub.variables[ref] === undefined ? "" : String(sub.variables[ref]);
+      if (m.target.trim()) row[m.target.trim()] = v;
+    }
+    return row;
+  });
 }
 
 export interface IntegrationDeps {
@@ -111,7 +114,7 @@ export const ID_COLUMN = "Antwort-ID";
 /** Tabellenziele brauchen die Antwort-ID als Spalte – sonst ließe sich eine Zeile nicht wiederfinden. */
 export function withIdColumn(type: IntegrationType, mapping: MappingRow[]): MappingRow[] {
   if (!ADAPTERS[type].table || mapping.some((m) => m.source === "meta:id")) return mapping;
-  return [...mapping, { source: "meta:id", target: ID_COLUMN }];
+  return [...mapping, { source: "meta:id", target: uiText("Antwort-ID") }];
 }
 
 const unclear = (msg: string) => /timeout|aborted|fetch failed|ECONNRESET|socket|network|HTTP 5\d\d/i.test(msg);

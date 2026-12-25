@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "./editorLanguage";
 /**
  * Vorschaubilder entstehen im Browser (WebP, sonst JPEG/PNG) – der Server braucht dafür keine Bild-, Video- oder PDF-Bibliothek.
  * Bilder: verkleinert; Videos: Standbild; PDFs: erste Seite (pdf.js, nur bei Bedarf geladen).
@@ -41,7 +42,7 @@ function canvasFor(w: number, h: number, max: number) {
   return canvas;
 }
 
-const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("Zeitüberschreitung")), ms))]);
+const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(uiText("Zeitüberschreitung"))), ms))]);
 
 /** Standbild eines Videos (bei ~1 s, sonst in der Mitte) – dient auch als Vorschaubild im Formular. */
 async function videoThumbnail(file: Blob | string): Promise<Thumb> {
@@ -56,7 +57,7 @@ async function videoThumbnail(file: Blob | string): Promise<Thumb> {
     await withTimeout(
       new Promise<void>((res, rej) => {
         v.onloadeddata = () => res();
-        v.onerror = () => rej(new Error("Video lässt sich nicht lesen"));
+        v.onerror = () => rej(new Error(uiText("Video lässt sich nicht lesen")));
       }),
       15000,
     );
@@ -187,4 +188,4 @@ export function setWeb(fd: FormData, type: string, t: Thumb) {
 /** Braucht eine ältere Bilddatei noch eine Web-Fassung? */
 export const needsWeb = (a: { mime: string; size: number; webChecked: boolean }) => !a.webChecked && a.size > WEB_MIN_BYTES && /^image\/(png|jpeg|webp|avif)$/.test(a.mime);
 
-export const fmtSize = (n: number) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+export const fmtSize = (n: number) => (n >= 1e6 ? `${(n / 1e6).toLocaleString(uiRegion(), { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);

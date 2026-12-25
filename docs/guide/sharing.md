@@ -4,9 +4,9 @@
 
 ## Check what a visitor will see
 
-Preview the draft and resolve validation messages. Check the URL slug and access rules before publishing the form. Open the copied link in a private browser without a team login. Confirm that a valid submission appears under **Antworten**. Change one label in the draft and compare the public link before and after publishing the revision. Keep a stable slug once a QR code has been printed.
+Preview the draft and resolve validation messages. Check the URL slug and access rules before publishing the form. Open the copied link in a private browser without a team login. Confirm that a valid submission appears under **Responses**. Change one label in the draft and compare the public link before and after publishing the revision. Keep a stable slug once a QR code has been printed.
 
-Use **Teilen & Einbetten** to copy a direct link or save the QR code as PNG or SVG. Scan a print sample from the expected distance. The link should use `PUBLIC_BASE_URL`. If it points at localhost, fix the configuration and regenerate the material before distributing it.
+Use **Share and embed** to copy a direct link or save the QR code as PNG or SVG. Scan a print sample from the expected distance. The link should use `PUBLIC_BASE_URL`. If it points at localhost, fix the configuration and regenerate the material before distributing it.
 
 ## Embed on a website
 
@@ -23,7 +23,7 @@ Use a hidden field called `source` to group responses by campaign. Visitors can 
 
 ## Personal invitations
 
-Configure email first. Under **Antworten → Einladungen**, paste one address per line or use a recipient list. Send to a test mailbox before using **Neue einladen** for the group. A personal link can prefill details and accepts one response. Enable **Nur mit persönlichem Link** for a closed survey. Verify that an ordinary link is then refused.
+Configure email first. Under **Responses → Invitations**, paste one address per line or use a recipient list. Send to a test mailbox before using **Invite new participants** for the group. A personal link can prefill details and accepts one response. Enable **Personal link only** for a closed survey. Verify that an ordinary link is then refused.
 
 Track invitations from sent through opened to answered. Set a reminder interval and a maximum of one to three reminders for nonresponders. Test the opt-out. If you allow saving progress, ask a tester to resume in a second browser and treat the resume URL as confidential.
 

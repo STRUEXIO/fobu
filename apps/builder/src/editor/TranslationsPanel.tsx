@@ -1,25 +1,26 @@
+import { uiText } from "../lib/editorLanguage";
 import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { translatableTexts, translationProgress } from "@fobu/engine";
 import { useEditor } from "../lib/store";
 import { Panel, Section } from "./controls";
 
-export const LANGUAGES: Array<[string, string]> = [
-  ["de", "Deutsch"],
-  ["en", "Englisch"],
-  ["fr", "Französisch"],
-  ["it", "Italienisch"],
-  ["es", "Spanisch"],
-  ["tr", "Türkisch"],
-  ["ar", "Arabisch"],
-  ["uk", "Ukrainisch"],
-  ["ru", "Russisch"],
-  ["pl", "Polnisch"],
-  ["el", "Griechisch"],
-  ["hr", "Kroatisch"],
-  ["fa", "Persisch"],
+export const LANGUAGES = (): Array<[string, string]> => [
+  ["de", uiText("Deutsch")],
+  ["en", uiText("Englisch")],
+  ["fr", uiText("Französisch")],
+  ["it", uiText("Italienisch")],
+  ["es", uiText("Spanisch")],
+  ["tr", uiText("Türkisch")],
+  ["ar", uiText("Arabisch")],
+  ["uk", uiText("Ukrainisch")],
+  ["ru", uiText("Russisch")],
+  ["pl", uiText("Polnisch")],
+  ["el", uiText("Griechisch")],
+  ["hr", uiText("Kroatisch")],
+  ["fa", uiText("Persisch")],
 ];
-const nameOf = (code: string) => LANGUAGES.find(([c]) => c === code)?.[1] ?? code.toUpperCase();
+const nameOf = (code: string) => LANGUAGES().find(([c]) => c === code)?.[1] ?? code.toUpperCase();
 
 export function TranslationsPanel({ slug }: { slug: string }) {
   const def = useEditor((s) => s.def)!;
@@ -42,12 +43,12 @@ export function TranslationsPanel({ slug }: { slug: string }) {
   let lastContext = "";
 
   return (
-    <Panel title="Sprachen" onClose={() => select(null)}>
-      <Section title="Sprachen des Formulars">
+    <Panel title={uiText("Sprachen")} onClose={() => select(null)}>
+      <Section title={uiText("Sprachen des Formulars")}>
         <label className="block">
-          <span className="label">Grundsprache (so wie im Editor geschrieben)</span>
+          <span className="label">{uiText("Grundsprache (so wie im Editor geschrieben)")}</span>
           <select className="input" value={def.settings.language} onChange={(e) => change((d) => void (d.settings.language = e.target.value))}>
-            {LANGUAGES.map(([c, n]) => (
+            {LANGUAGES().map(([c, n]) => (
               <option key={c} value={c}>
                 {n}
               </option>
@@ -68,9 +69,9 @@ export function TranslationsPanel({ slug }: { slug: string }) {
                   </span>
                   <button
                     className="icon-btn size-7"
-                    aria-label={`${nameOf(l)} entfernen`}
+                    aria-label={uiText("{0} entfernen", nameOf(l))}
                     onClick={() =>
-                      confirm(`${nameOf(l)} mit allen Übersetzungen entfernen?`) &&
+                      confirm(uiText("{0} mit allen Übersetzungen entfernen?", nameOf(l))) &&
                       change((d) => {
                         d.settings.languages = d.settings.languages.filter((x) => x !== l);
                         delete d.translations[l];
@@ -89,10 +90,10 @@ export function TranslationsPanel({ slug }: { slug: string }) {
         </ul>
         <label className="flex items-end gap-2">
           <span className="flex-1">
-            <span className="label">Sprache hinzufügen</span>
+            <span className="label">{uiText("Sprache hinzufügen")}</span>
             <select className="input" value="" onChange={(e) => e.target.value && (addLang(e.target.value), setActive(e.target.value))}>
-              <option value="">wählen …</option>
-              {LANGUAGES.filter(([c]) => c !== def.settings.language && !langs.includes(c)).map(([c, n]) => (
+              <option value="">{uiText("wählen …")}</option>
+              {LANGUAGES().filter(([c]) => c !== def.settings.language && !langs.includes(c)).map(([c, n]) => (
                 <option key={c} value={c}>
                   {n}
                 </option>
@@ -102,17 +103,17 @@ export function TranslationsPanel({ slug }: { slug: string }) {
           <Plus size={16} className="mb-2.5 text-mute" aria-hidden="true" />
         </label>
         <p className="text-xs text-mute">
-          Ausfüllende sehen automatisch ihre Browsersprache und können oben rechts wechseln. Direktlink: …/f/{slug}?lang={current ?? "en"}
+          {uiText("Ausfüllende sehen automatisch ihre Browsersprache und können oben rechts wechseln. Direktlink: …/f/")}{slug}?lang={current ?? "en"}
         </p>
       </Section>
 
       {current && (
-        <Section title={`Übersetzung: ${nameOf(current)}`}>
+        <Section title={uiText("Übersetzung: {0}", nameOf(current))}>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="accent-[var(--color-fobu)]" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
-            Nur fehlende zeigen
+            {uiText("Nur fehlende zeigen")}
           </label>
-          {visible.length === 0 && <p className="text-sm text-fobu-deep">Alles übersetzt.</p>}
+          {visible.length === 0 && <p className="text-sm text-fobu-deep">{uiText("Alles übersetzt.")}</p>}
           <div className="space-y-3">
             {visible.map((t) => {
               const showContext = t.context !== lastContext;
@@ -139,7 +140,7 @@ export function TranslationsPanel({ slug }: { slug: string }) {
               );
             })}
           </div>
-          <p className="text-xs text-mute">Platzhalter wie {"{{field:vorname}}"} unverändert übernehmen.</p>
+          <p className="text-xs text-mute">{uiText("Platzhalter wie")} {"{{field:vorname}}"} {uiText("unverändert übernehmen.")}</p>
         </Section>
       )}
     </Panel>

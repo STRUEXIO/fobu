@@ -2,9 +2,9 @@
 
 [Deutsch](README.de.md) · [Installation](#run-locally) · [Handbook](docs/guide/README.md) · [Field types](docs/guide/fields.md) · [Security](SECURITY.md)
 
-Create a workshop registration, route participants to follow-up questions and export responses from your own server. FoBu includes a visual editor, a public form renderer and a PostgreSQL-backed API. The screenshots show the German interface with sample data.
+Create a workshop registration, route participants to follow-up questions and export responses from your own server. FoBu includes a visual editor, a public form renderer and a PostgreSQL-backed API. Use the editor in English or German and choose the languages of each form separately. [Create a bilingual form](docs/guide/languages.md).
 
-![Edit a school survey with required questions and sections](docs/screenshots/editor.png)
+![Edit workshop feedback in English](docs/guide/images/editor.png)
 
 | Plan | Collect | Follow up |
 | --- | --- | --- |
@@ -13,9 +13,9 @@ Create a workshop registration, route participants to follow-up questions and ex
 
 ### From editor to participant
 
-| Responsive preview | Workshop registration |
+| Participant view | Response analytics |
 | --- | --- |
-| ![Survey preview](docs/screenshots/preview.png) | ![Workshop sign-up](docs/screenshots/workshop.png) |
+| ![English feedback form](docs/guide/images/form.png) | ![Workshop results](docs/guide/images/responses.png) |
 
 ## Run locally
 
@@ -25,7 +25,7 @@ Download **docker-compose.yml** and **init-env.sh** from the same release. You n
 2. Run `docker compose up -d` and check `docker compose ps`.
 3. Open http://localhost:8080/app/ and sign in with ADMIN_EMAIL and ADMIN_PASSWORD. Create a form with **Neues Formular**, add a required question, preview it and open it for responses. Submit a test via the shared link and check **Antworten**.
 
-Compose uses ghcr.io/struexio/fobu-api:0.1.2 and ghcr.io/struexio/fobu-web:0.1.2. For an unreleased checkout use `docker compose -f docker-compose.build.yml up -d --build` instead. Set FOBU_PORT to change the host port. For Portainer, HTTPS, upgrades and backups see the [operator guide](docs/guide/README.md).
+Compose uses ghcr.io/struexio/fobu-api:0.2.0 and ghcr.io/struexio/fobu-web:0.2.0. For an unreleased checkout use `docker compose -f docker-compose.build.yml up -d --build` instead. Set FOBU_PORT to change the host port. For Portainer, HTTPS, upgrades and backups see the [operator guide](docs/guide/README.md).
 
 Prefer a subscription? [FoBu hosting by STRUEX](https://fobu-app.de).
 

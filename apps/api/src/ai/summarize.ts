@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../uiLanguage";
 import type { AiClient } from "./client";
 
 /*
@@ -59,11 +60,11 @@ export async function summarizeTexts(ai: AiClient, opts: { question: string; tex
   const all = opts.texts.map((t) => t.trim()).filter(Boolean);
   // Neueste zuerst, gedeckelt: hält Kosten und Antwortzeit planbar.
   const picked = all.slice(0, 400).map((t) => redact(t).slice(0, 1200));
-  if (picked.length === 0) return { overview: "Keine Antworten im gewählten Zeitraum.", themes: [], analysed: 0, total: 0 };
+  if (picked.length === 0) return { overview: uiText("Keine Antworten im gewählten Zeitraum."), themes: [], analysed: 0, total: 0 };
   const list = picked.map((t, i) => `[${i + 1}] ${t.replace(/\n+/g, " ")}`).join("\n");
   const res = await ai.tool<{ overview: string; themes: Theme[] }>({
     system:
-      "Du wertest offene Antworten aus Feedback- und Umfrageformularen eines gemeinnützigen MINT-Bildungsträgers aus. Bündle die Antworten zu den wichtigsten Themen (höchstens 8, nach Häufigkeit sortiert). Sei sachlich und konkret, erfinde nichts. Zitate müssen wörtlich aus den Antworten stammen. Schreibe auf Deutsch.",
+      "Du wertest offene Antworten aus Feedback- und Umfrageformularen eines gemeinnützigen MINT-Bildungsträgers aus. Bündle die Antworten zu den wichtigsten Themen (höchstens 8, nach Häufigkeit sortiert). Sei sachlich und konkret, erfinde nichts. Zitate müssen wörtlich aus den Antworten stammen. " + (uiRegion() === "en-GB" ? "Write the report in English. Keep quotes in the original language." : "Schreibe auf Deutsch."),
     user: `Frage: ${opts.question}\n${opts.context ? `Kontext: ${opts.context}\n` : ""}Anzahl Antworten: ${picked.length}\n\nAntworten:\n${list}`,
     toolName: "themen_melden",
     description: "Meldet die erkannten Themen der Antworten.",

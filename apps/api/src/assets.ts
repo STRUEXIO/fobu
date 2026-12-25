@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Context, Hono } from "hono";
@@ -156,13 +157,13 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
 
   const loadAsset = async (c: Context<Env>, need: Level) => {
     const [a] = await db.select().from(schema.assets).where(and(eq(schema.assets.id, c.req.param("aid")!), eq(schema.assets.workspaceId, c.get("user").workspaceId))).limit(1);
-    if (!a) throw new HttpError(404, "Datei nicht gefunden");
-    requireLevel(assetLevel(await accessOf(c), a), need, "diese Datei");
+    if (!a) throw new HttpError(404, uiText("Datei nicht gefunden"));
+    requireLevel(assetLevel(await accessOf(c), a), need, uiText("diese Datei"));
     return a;
   };
   const loadFolder = async (c: Context<Env>, id: string) => {
     const [f] = await db.select().from(schema.assetFolders).where(and(eq(schema.assetFolders.id, id), eq(schema.assetFolders.workspaceId, c.get("user").workspaceId))).limit(1);
-    if (!f) throw new HttpError(404, "Ordner nicht gefunden");
+    if (!f) throw new HttpError(404, uiText("Ordner nicht gefunden"));
     return f;
   };
 
@@ -177,11 +178,11 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
   admin.post("/asset-folders", async (c) => {
     const user = c.get("user");
     const body = z.object({ name: z.string().trim().min(1).max(120), parentId: z.string().max(64).nullish() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Name fehlt");
+    if (!body.success) throw new HttpError(400, uiText("Name fehlt"));
     const parentId = body.data.parentId ?? null;
     if (parentId) {
       await loadFolder(c, parentId);
-      requireLevel(assetFolderLevel(await accessOf(c), parentId), "manage", "diesen Ordner", false);
+      requireLevel(assetFolderLevel(await accessOf(c), parentId), "manage", uiText("diesen Ordner"), false);
     }
     const row = { id: newId(), workspaceId: user.workspaceId, parentId, name: body.data.name, createdBy: user.id };
     await db.insert(schema.assetFolders).values(row);
@@ -192,17 +193,17 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
   admin.put("/asset-folders/:fid", async (c) => {
     const f = await loadFolder(c, c.req.param("fid"));
     const a = await accessOf(c);
-    requireLevel(assetFolderLevel(a, f.id), "manage", "diesen Ordner");
+    requireLevel(assetFolderLevel(a, f.id), "manage", uiText("diesen Ordner"));
     const body = z.object({ name: z.string().trim().min(1).max(120).optional(), parentId: z.string().max(64).nullish() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const patch: { name?: string; parentId?: string | null } = {};
     if (body.data.name) patch.name = body.data.name;
     if (body.data.parentId !== undefined) {
       const target = body.data.parentId ?? null;
       if (target) {
         await loadFolder(c, target);
-        for (let p: string | null = target; p; p = a.assetParentOf.get(p) ?? null) if (p === f.id) throw new HttpError(409, "Ein Ordner kann nicht in sich selbst verschoben werden.");
-        requireLevel(assetFolderLevel(a, target), "manage", "den Zielordner", false);
+        for (let p: string | null = target; p; p = a.assetParentOf.get(p) ?? null) if (p === f.id) throw new HttpError(409, uiText("Ein Ordner kann nicht in sich selbst verschoben werden."));
+        requireLevel(assetFolderLevel(a, target), "manage", uiText("den Zielordner"), false);
       }
       patch.parentId = target;
     }
@@ -212,7 +213,7 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
 
   admin.delete("/asset-folders/:fid", async (c) => {
     const f = await loadFolder(c, c.req.param("fid"));
-    requireLevel(assetFolderLevel(await accessOf(c), f.id), "manage", "diesen Ordner");
+    requireLevel(assetFolderLevel(await accessOf(c), f.id), "manage", uiText("diesen Ordner"));
     await db.transaction(async (tx) => {
       await tx.update(schema.assets).set({ folderId: f.parentId }).where(eq(schema.assets.folderId, f.id));
       await tx.update(schema.assetFolders).set({ parentId: f.parentId }).where(eq(schema.assetFolders.parentId, f.id));
@@ -244,21 +245,21 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
     return c.json({ items, categories: [...categories].map(([name, count]) => ({ name, count })).sort((x, y) => x.name.localeCompare(y.name, "de")) });
   });
 
-  admin.post("/assets", bodyLimit({ maxSize: MAX_VIDEO_BYTES + 2 * 1024 * 1024, onError: (c) => c.json({ ok: false, message: "Datei zu groß (höchstens 25 MB, Videos 100 MB)." }, 413) }), async (c) => {
+  admin.post("/assets", bodyLimit({ maxSize: MAX_VIDEO_BYTES + 2 * 1024 * 1024, onError: (c) => c.json({ ok: false, message: uiText("Datei zu groß (höchstens 25 MB, Videos 100 MB).") }, 413) }), async (c) => {
     const user = c.get("user");
     const data = await c.req.formData();
     const file = data.get("file");
-    if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt");
+    if (!(file instanceof File)) throw new HttpError(400, uiText("Datei fehlt"));
     const folderId = (data.get("folderId") as string | null) || null;
     if (folderId) await loadFolder(c, folderId);
-    requireLevel(assetFolderLevel(await accessOf(c), folderId), "edit", folderId ? "diesen Ordner" : "die Bibliothek", false);
+    requireLevel(assetFolderLevel(await accessOf(c), folderId), "edit", folderId ? uiText("diesen Ordner") : uiText("die Bibliothek"), false);
     const fileName = file.name.replace(/[\\/\u0000-\u001f"]/g, "_").slice(0, 200) || "datei";
     const e = ext(fileName);
     const mime = TYPES[e];
-    if (!mime) throw new HttpError(415, `Dateityp „.${e || "?"}“ ist in der Bibliothek nicht erlaubt.`);
-    if (file.size > (isVideoExt(e) ? MAX_VIDEO_BYTES : MAX_ASSET_BYTES)) throw new HttpError(413, isVideoExt(e) ? "Video zu groß (höchstens 100 MB)." : "Datei zu groß (höchstens 25 MB).");
+    if (!mime) throw new HttpError(415, uiText("Dateityp „.{0}“ ist in der Bibliothek nicht erlaubt.", e || "?"));
+    if (file.size > (isVideoExt(e) ? MAX_VIDEO_BYTES : MAX_ASSET_BYTES)) throw new HttpError(413, isVideoExt(e) ? uiText("Video zu groß (höchstens 100 MB).") : uiText("Datei zu groß (höchstens 25 MB)."));
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!sniffOk(e, bytes)) throw new HttpError(415, e === "svg" ? "SVG-Dateien mit Skripten sind nicht erlaubt." : "Der Inhalt passt nicht zur Dateiendung.");
+    if (!sniffOk(e, bytes)) throw new HttpError(415, e === "svg" ? uiText("SVG-Dateien mit Skripten sind nicht erlaubt.") : uiText("Der Inhalt passt nicht zur Dateiendung."));
     const id = newId();
     const storageKey = `assets/${user.workspaceId}/${id}`;
     await storage.put(storageKey, bytes);
@@ -299,12 +300,12 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
   });
 
   /** Vorschaubild und Web-Fassung nachreichen (ältere Dateien oder wenn es beim Hochladen nicht geklappt hat). */
-  admin.put("/assets/:aid/thumb", bodyLimit({ maxSize: MAX_ASSET_BYTES + 1024 * 1024, onError: (c) => c.json({ ok: false, message: "Vorschaubild zu groß" }, 413) }), async (c) => {
+  admin.put("/assets/:aid/thumb", bodyLimit({ maxSize: MAX_ASSET_BYTES + 1024 * 1024, onError: (c) => c.json({ ok: false, message: uiText("Vorschaubild zu groß") }, 413) }), async (c) => {
     const a = await loadAsset(c, "edit");
     const data = await c.req.formData();
     const key = await storeThumb(storage, a.storageKey, data.get("thumb"));
     const web = a.webKey ? undefined : await storeWeb(storage, a.storageKey, a.size, a.mime, data.get("web"), data.get("webChecked"));
-    if (!key && !web) throw new HttpError(415, "Ungültiges Vorschaubild");
+    if (!key && !web) throw new HttpError(415, uiText("Ungültiges Vorschaubild"));
     if (key && a.thumbKey && a.thumbKey !== key) await storage.remove(a.thumbKey).catch(() => {});
     const num = (k: string) => {
       const v = Number(data.get(k));
@@ -323,14 +324,14 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
     const body = z
       .object({ name: z.string().trim().min(1).max(200).optional(), categories: z.array(z.string()).max(30).optional(), folderId: z.string().max(64).nullish() })
       .safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const patch: Partial<typeof schema.assets.$inferInsert> = { updatedAt: new Date() };
     if (body.data.name) patch.name = body.data.name;
     if (body.data.categories) patch.categories = cleanCategories(body.data.categories);
     if (body.data.folderId !== undefined) {
       const target = body.data.folderId ?? null;
       if (target) await loadFolder(c, target);
-      requireLevel(assetFolderLevel(await accessOf(c), target), "edit", "den Zielordner", false);
+      requireLevel(assetFolderLevel(await accessOf(c), target), "edit", uiText("den Zielordner"), false);
       patch.folderId = target;
     }
     await db.update(schema.assets).set(patch).where(eq(schema.assets.id, a.id));
@@ -352,7 +353,7 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
   admin.delete("/assets/:aid", async (c) => {
     const a = await loadAsset(c, "manage");
     const used = await usage(a.workspaceId, a.publicToken);
-    if (used.length && c.req.query("force") !== "1") throw new HttpError(409, `Wird noch verwendet in: ${used.map((u) => `„${u.title}“`).join(", ")}`, { ok: false, usedIn: used });
+    if (used.length && c.req.query("force") !== "1") throw new HttpError(409, uiText("Wird noch verwendet in: {0}", used.map((u) => `„${u.title}“`).join(", ")), { ok: false, usedIn: used });
     await db.delete(schema.assets).where(eq(schema.assets.id, a.id));
     await storage.remove(a.storageKey).catch(() => {});
     if (a.thumbKey) await storage.remove(a.thumbKey).catch(() => {});
@@ -369,9 +370,9 @@ export function registerAssetRoutes(admin: Hono<Env>, d: Deps) {
 export function registerPublicAssetRoutes(pub: Hono<any>, { db, storage }: { db: Db; storage: Storage }) {
   /* --------- Öffentliche Auslieferung (für Formulare) --------- */
   const serve = async (token: string, thumb: boolean, rangeHeader?: string, original = false) => {
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new HttpError(404, "Nicht gefunden");
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new HttpError(404, uiText("Nicht gefunden"));
     const [a] = await db.select().from(schema.assets).where(eq(schema.assets.publicToken, token)).limit(1);
-    if (!a || (thumb && !a.thumbKey)) throw new HttpError(404, "Nicht gefunden");
+    if (!a || (thumb && !a.thumbKey)) throw new HttpError(404, uiText("Nicht gefunden"));
     const kind = assetKind(a.mime);
     const inline = kind === "image" || kind === "pdf" || kind === "font" || kind === "video";
     const headers: Record<string, string> = {

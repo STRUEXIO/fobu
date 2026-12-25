@@ -7,7 +7,7 @@ import { LazyLive, LazyMailAnswer } from "./components/Common";
 import { FormNotFoundError, HttpClient, InviteRequiredError, PasswordRequiredError, type PublishedForm } from "./lib/client";
 import { PasswordGate } from "./components/PasswordGate";
 import { setupEmbed } from "./lib/embed";
-import { t } from "./lib/i18n";
+import { t, loadLocale } from "./lib/i18n";
 import { mailFieldId, readUrlParams } from "./lib/prefill";
 import "./styles.css";
 
@@ -167,4 +167,9 @@ function LazyResults({ token }: { token: string }) {
 }
 
 setupEmbed();
-render(<Router />, document.getElementById("app")!);
+const initial = new URLSearchParams(location.search).get("lang") || navigator.language;
+const mount = () => render(<Router />, document.getElementById("app")!);
+if (/^en(?:-|$)/i.test(initial)) {
+  document.documentElement.lang = "en";
+  void loadLocale("en").then(mount, mount);
+} else mount();

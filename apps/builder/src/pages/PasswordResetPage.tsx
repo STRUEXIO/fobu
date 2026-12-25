@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { navigate } from "../lib/router";
@@ -10,7 +11,7 @@ export function PasswordResetPage({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   useEffect(() => {
-    api.passwordReset(token).then((r) => setEmail(r.email), (e) => setError(e instanceof ApiError ? e.message : "Link ungültig."));
+    api.passwordReset(token).then((r) => setEmail(r.email), (e) => setError(e instanceof ApiError ? e.message : uiText("Link ungültig.")));
   }, [token]);
   return (
     <main className="grid min-h-full place-items-center p-6">
@@ -24,13 +25,13 @@ export function PasswordResetPage({ onDone }: { onDone: () => void }) {
             onDone();
             navigate("/");
           } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Speichern fehlgeschlagen.");
+            setError(err instanceof ApiError ? err.message : uiText("Speichern fehlgeschlagen."));
           }
         }}
       >
         <Brand />
-        <h1 className="text-lg font-bold">Neues Passwort festlegen</h1>
-        {email && <p className="text-sm text-mute">für {email}</p>}
+        <h1 className="text-lg font-bold">{uiText("Neues Passwort festlegen")}</h1>
+        {email && <p className="text-sm text-mute">{uiText("für")} {email}</p>}
         {error && (
           <p role="alert" className="rounded-md bg-danger-tint p-3 text-sm text-danger">
             {error}
@@ -39,10 +40,10 @@ export function PasswordResetPage({ onDone }: { onDone: () => void }) {
         {email && (
           <>
             <label className="block">
-              <span className="label">Neues Passwort (mind. 10 Zeichen)</span>
+              <span className="label">{uiText("Neues Passwort (mind. 10 Zeichen)")}</span>
               <input className="input" type="password" autoComplete="new-password" minLength={10} required value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
-            <button className="btn-primary w-full">Speichern und anmelden</button>
+            <button className="btn-primary w-full">{uiText("Speichern und anmelden")}</button>
           </>
         )}
       </form>

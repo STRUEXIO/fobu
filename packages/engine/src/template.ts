@@ -1,3 +1,4 @@
+import { engineRegion } from "./uiLanguage";
 import { type FormIndex } from "./form-index";
 import { formatAnswer } from "./format";
 import { toText } from "./expression";
@@ -22,7 +23,7 @@ export function parseTemplateRefs(text: string): TemplateRef[] {
   return [...text.matchAll(PLACEHOLDER)].map((m) => ({ scope: m[1] as TemplateRef["scope"], name: m[2]! }));
 }
 
-const numberFmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+const numberFmt = () => new Intl.NumberFormat(engineRegion(), { maximumFractionDigits: 2 });
 
 /**
  * Ersetzt Platzhalter durch formatierte Werte. Gibt reinen Text zurück –
@@ -41,7 +42,7 @@ export function renderTemplate(
       if (field) out = formatAnswer(field, ctx.answers[field.id], ctx.other?.[field.id]);
     } else if (scope === "var") {
       const v = ctx.vars[name];
-      out = typeof v === "number" ? numberFmt.format(v) : toText(v);
+      out = typeof v === "number" ? numberFmt().format(v) : toText(v);
     } else {
       out = toText(ctx.hidden[name]);
     }

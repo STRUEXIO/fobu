@@ -16,7 +16,7 @@ COPY e2e/package.json e2e/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN node -e "require('child_process').execFileSync('tar',['-czf','/tmp/fobu-source.tar.gz',...require('fs').readFileSync('SOURCE.txt','utf8').trim().split('\n')])"
-ARG APP_VERSION=0.1.2
+ARG APP_VERSION=0.2.0
 ENV VITE_APP_VERSION=${APP_VERSION}
 RUN pnpm --filter @fobu/renderer build && pnpm --filter @fobu/builder build && pnpm --filter @fobu/api build
 
@@ -45,7 +45,7 @@ COPY docker/nginx.conf /rootfs/etc/nginx/nginx.conf
 FROM scratch AS web
 COPY --from=tools /tools/ /
 ENV API_UPSTREAM=api:3000 NGINX_RESOLVER=127.0.0.11
-ARG APP_VERSION=0.1.2
+ARG APP_VERSION=0.2.0
 LABEL org.opencontainers.image.title="fobu-web" org.opencontainers.image.version="${APP_VERSION}"
 COPY --from=webfiles /rootfs/ /
 COPY --from=build /src/apps/renderer/dist /usr/share/nginx/html
@@ -59,7 +59,7 @@ CMD ["/bin/sh","/web-start.sh"]
 
 FROM scratch AS api
 COPY --from=tools /tools/ /
-ARG APP_VERSION=0.1.2
+ARG APP_VERSION=0.2.0
 LABEL org.opencontainers.image.title="fobu-api" org.opencontainers.image.version="${APP_VERSION}"
 COPY --from=nodefiles /rootfs/ /
 WORKDIR /app

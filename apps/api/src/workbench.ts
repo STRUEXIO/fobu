@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Context, Hono } from "hono";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { type Db, schema } from "./db/client";
@@ -102,7 +103,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
     const form = await formFor(c, "responses");
     const body = ((await json(c)) ?? {}) as { state?: unknown; assigneeId?: unknown };
     const res = await applyProcess(c, form, [c.req.param("sid")], body, user);
-    if (!res) throw new HttpError(404, "Antwort nicht gefunden");
+    if (!res) throw new HttpError(404, uiText("Antwort nicht gefunden"));
     return c.json({ ok: true });
   });
 
@@ -110,14 +111,14 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
     const cfg = processOf(form);
     const patch: { processState?: string | null; assigneeId?: string | null } = {};
     if (body.state !== undefined) {
-      if (body.state !== null && !cfg.states.some((s) => s.id === body.state)) throw new HttpError(400, "Unbekannter Status");
+      if (body.state !== null && !cfg.states.some((s) => s.id === body.state)) throw new HttpError(400, uiText("Unbekannter Status"));
       patch.processState = body.state as string | null;
     }
     if (body.assigneeId !== undefined) {
-      if (body.assigneeId !== null && (typeof body.assigneeId !== "string" || !(await isMember(db, user.workspaceId, body.assigneeId)))) throw new HttpError(400, "Diese Person gehört nicht zum Team.");
+      if (body.assigneeId !== null && (typeof body.assigneeId !== "string" || !(await isMember(db, user.workspaceId, body.assigneeId)))) throw new HttpError(400, uiText("Diese Person gehört nicht zum Team."));
       patch.assigneeId = body.assigneeId as string | null;
     }
-    if (!Object.keys(patch).length) throw new HttpError(400, "Nichts zu ändern");
+    if (!Object.keys(patch).length) throw new HttpError(400, uiText("Nichts zu ändern"));
     const before = await db
       .select({ id: schema.submissions.id, processState: schema.submissions.processState, assigneeId: schema.submissions.assigneeId })
       .from(schema.submissions)
@@ -143,7 +144,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
     const user = c.get("user");
     const body = ((await json(c)) ?? {}) as { ids?: unknown; action?: unknown; value?: unknown };
     const ids = Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === "string").slice(0, 500) : [];
-    if (!ids.length) throw new HttpError(400, "Keine Antworten ausgewählt");
+    if (!ids.length) throw new HttpError(400, uiText("Keine Antworten ausgewählt"));
     const action = String(body.action ?? "");
     if (action === "delete") {
       const form = await formFor(c, "edit");
@@ -160,7 +161,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
       const form = await formFor(c, "edit");
       const pays = await db.select({ id: schema.payments.id, status: schema.payments.status }).from(schema.payments).where(and(eq(schema.payments.formId, form.id), inArray(schema.payments.submissionId, ids)));
       let count = 0;
-      for (const p of pays) if (p.status !== "paid" && p.status !== "refunded" && p.status !== "partially_refunded") (await applyStatus(db, p.id, { status: "paid", type: "marked_paid", userId: user.id, note: "Sammelbestätigung", force: true })).changed && count++;
+      for (const p of pays) if (p.status !== "paid" && p.status !== "refunded" && p.status !== "partially_refunded") (await applyStatus(db, p.id, { status: "paid", type: "marked_paid", userId: user.id, note: uiText("Sammelbestätigung"), force: true })).changed && count++;
       await audit(c, "payment.bulk_mark_paid", { type: "form", id: form.id, label: form.title }, { count });
       return c.json({ ok: true, count });
     }
@@ -169,7 +170,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
     if (action === "assign") return c.json({ ok: true, count: (await applyProcess(c, form, ids, { assigneeId: body.value ?? null }, user)) ?? 0 });
     if (action === "tag" || action === "untag") {
       const [tag] = cleanTags([body.value]);
-      if (!tag) throw new HttpError(400, "Schlagwort fehlt");
+      if (!tag) throw new HttpError(400, uiText("Schlagwort fehlt"));
       const rows = await db.select({ id: schema.submissions.id, tags: schema.submissions.tags }).from(schema.submissions).where(and(eq(schema.submissions.formId, form.id), inArray(schema.submissions.id, ids)));
       for (const r of rows) {
         const cur = (r.tags as string[] | null) ?? [];
@@ -178,7 +179,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
       }
       return c.json({ ok: true, count: rows.length });
     }
-    throw new HttpError(400, "Unbekannte Aktion");
+    throw new HttpError(400, uiText("Unbekannte Aktion"));
   });
 
   /* ---------- Gespeicherte Ansichten ---------- */
@@ -199,7 +200,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
     const form = await formFor(c, "responses");
     const body = ((await json(c)) ?? {}) as { name?: unknown; shared?: unknown; query?: unknown };
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 60) : "";
-    if (!name) throw new HttpError(400, "Name fehlt");
+    if (!name) throw new HttpError(400, uiText("Name fehlt"));
     // Nur bekannte Schlüssel speichern.
     const q = (body.query && typeof body.query === "object" ? body.query : {}) as Record<string, unknown>;
     const query = Object.fromEntries(
@@ -215,7 +216,7 @@ export function registerWorkbenchRoutes(admin: Hono<Env>, d: Deps) {
     const user = c.get("user");
     const form = await formFor(c, "responses");
     const [v] = await db.select().from(schema.savedViews).where(and(eq(schema.savedViews.id, c.req.param("vid")), eq(schema.savedViews.formId, form.id)));
-    if (!v) throw new HttpError(404, "Ansicht nicht gefunden");
+    if (!v) throw new HttpError(404, uiText("Ansicht nicht gefunden"));
     // Eigene löschen alle; geteilte fremde nur, wer das Formular verwalten darf.
     if (v.userId !== user.id) await formFor(c, "manage");
     await db.delete(schema.savedViews).where(eq(schema.savedViews.id, v.id));

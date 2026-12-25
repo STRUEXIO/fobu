@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkPlus, Check, Library, Link2, Link2Off, X } from "lucide-react";
@@ -49,42 +50,42 @@ export function BrandKitSection() {
       d.theme = { ...JSON.parse(JSON.stringify(kit.theme)), ...(link ? { brandKitId: kit.id } : {}) };
     });
 
-  if (!kits) return <p className="text-xs text-mute">Markenpakete werden geladen …</p>;
+  if (!kits) return <p className="text-xs text-mute">{uiText("Markenpakete werden geladen …")}</p>;
   return (
     <div className="space-y-2">
       {linkedId ? (
         <div className="rounded-md bg-fobu-tint p-2.5 text-sm text-fobu-deep">
           <p className="flex items-center gap-1.5 font-semibold">
-            <Link2 size={14} aria-hidden="true" /> Verknüpft mit „{linked?.name ?? "gelöschtes Paket"}“
+            <Link2 size={14} aria-hidden="true" /> {uiText("Verknüpft mit „{0}“", linked?.name ?? uiText("gelöschtes Paket"))}
           </p>
-          <p className="mt-1 text-xs">Die Gestaltung kommt zentral aus dem Paket. Wird das Paket geändert und übernommen, ändert sich auch dieses Formular. Zum Anpassen die Verknüpfung lösen.</p>
+          <p className="mt-1 text-xs">{uiText("Die Gestaltung kommt zentral aus dem Paket. Wird das Paket geändert und übernommen, ändert sich auch dieses Formular. Zum Anpassen die Verknüpfung lösen.")}</p>
           <button className="btn-outline mt-2 h-8 bg-paper" onClick={() => change((d) => void delete d.theme.brandKitId)}>
-            <Link2Off size={14} /> Verknüpfung lösen (eigene Kopie)
+            <Link2Off size={14} /> {uiText("Verknüpfung lösen (eigene Kopie)")}
           </button>
         </div>
       ) : (
         kits.length > 0 && (
-          <ul className="space-y-1.5" aria-label="Markenpakete">
+          <ul className="space-y-1.5" aria-label={uiText("Markenpakete")}>
             {kits.map((k) => (
               <li key={k.id} className="flex items-center gap-2 rounded-md border border-line p-2 text-sm">
                 <Swatches colors={k.theme.colors} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{k.name}</span>
-                <button className="btn-ghost h-7 px-2 text-xs" title="Gestaltung bleibt zentral mit dem Paket verbunden" onClick={() => apply(k, true)}>
-                  Verknüpfen
+                <button className="btn-ghost h-7 px-2 text-xs" title={uiText("Gestaltung bleibt zentral mit dem Paket verbunden")} onClick={() => apply(k, true)}>
+                  {uiText("Verknüpfen")}
                 </button>
-                <button className="btn-ghost h-7 px-2 text-xs" title="Einmalig übernehmen, danach frei anpassbar" onClick={() => apply(k, false)}>
-                  Als Kopie
+                <button className="btn-ghost h-7 px-2 text-xs" title={uiText("Einmalig übernehmen, danach frei anpassbar")} onClick={() => apply(k, false)}>
+                  {uiText("Als Kopie")}
                 </button>
               </li>
             ))}
           </ul>
         )
       )}
-      {kits.length === 0 && !linkedId && <p className="text-xs text-mute">Noch keine Markenpakete. Speichere eine gelungene Gestaltung, um sie in allen Formularen zu verwenden.</p>}
+      {kits.length === 0 && !linkedId && <p className="text-xs text-mute">{uiText("Noch keine Markenpakete. Speichere eine gelungene Gestaltung, um sie in allen Formularen zu verwenden.")}</p>}
 
       {!linkedId && mode === null && (
         <button className="btn-ghost h-8 px-2 text-fobu" onClick={() => (setMode("save"), setMsg(null), setName(""), setTarget(""))}>
-          <BookmarkPlus size={14} /> Gestaltung als Markenpaket speichern
+          <BookmarkPlus size={14} /> {uiText("Gestaltung als Markenpaket speichern")}
         </button>
       )}
       {mode === "save" && (
@@ -96,28 +97,28 @@ export function BrandKitSection() {
               if (target) {
                 const r = await api.updateBrandKit(target, { theme: def.theme, propagate });
                 change((d) => void (d.theme.brandKitId = target));
-                setMsg({ ok: true, text: r.updated > 1 ? `Paket aktualisiert – in ${r.updated} verknüpfte Formulare übernommen.` : "Paket aktualisiert." });
+                setMsg({ ok: true, text: r.updated > 1 ? uiText("Paket aktualisiert – in {0} verknüpfte Formulare übernommen.", r.updated) : uiText("Paket aktualisiert.") });
               } else {
                 const kit = await api.createBrandKit(name.trim(), def.theme);
                 change((d) => void (d.theme.brandKitId = kit.id));
-                setMsg({ ok: true, text: `Markenpaket „${kit.name}“ gespeichert und verknüpft.` });
+                setMsg({ ok: true, text: uiText("Markenpaket „{0}“ gespeichert und verknüpft.", kit.name) });
               }
               setMode(null);
               load();
             } catch (err) {
-              setMsg({ ok: false, text: errText(err, "Speichern fehlgeschlagen.") });
+              setMsg({ ok: false, text: errText(err, uiText("Speichern fehlgeschlagen.")) });
             }
           }}
         >
           <label className="block">
-            <span className="label">Speichern als</span>
+            <span className="label">{uiText("Speichern als")}</span>
             <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="">Neues Markenpaket</option>
+              <option value="">{uiText("Neues Markenpaket")}</option>
               {kits
                 .filter((k) => k.canChange)
                 .map((k) => (
                   <option key={k.id} value={k.id}>
-                    „{k.name}“ ersetzen
+                    {uiText("„{0}“ ersetzen", k.name)}
                   </option>
                 ))}
             </select>
@@ -126,23 +127,22 @@ export function BrandKitSection() {
             <label className="flex items-start gap-2 text-xs">
               <input type="checkbox" className="mt-0.5" checked={propagate} onChange={(e) => setPropagate(e.target.checked)} />
               <span>
-                In alle verknüpften Formulare übernehmen ({kits.find((k) => k.id === target)?.forms ?? 0}) – auch in deren veröffentlichte Fassung. Ohne Haken gilt die Änderung nur für neue
-                Verknüpfungen.
+                {uiText("In alle verknüpften Formulare übernehmen (")}{kits.find((k) => k.id === target)?.forms ?? 0}{uiText(") – auch in deren veröffentlichte Fassung. Ohne Haken gilt die Änderung nur für neue Verknüpfungen.")}
               </span>
             </label>
           ) : (
             <label className="block">
-              <span className="label">Name</span>
-              <input className="input" value={name} maxLength={80} placeholder="z. B. Hausfarben Verein" onChange={(e) => setName(e.target.value)} />
+              <span className="label">{uiText("Name")}</span>
+              <input className="input" value={name} maxLength={80} placeholder={uiText("z. B. Hausfarben Verein")} onChange={(e) => setName(e.target.value)} />
             </label>
           )}
-          {!contrastOk && <p className="text-xs text-danger">Erst die Kontrastwarnungen unten beheben – Markenpakete müssen gut lesbar sein.</p>}
+          {!contrastOk && <p className="text-xs text-danger">{uiText("Erst die Kontrastwarnungen unten beheben – Markenpakete müssen gut lesbar sein.")}</p>}
           <div className="flex gap-2">
             <button className="btn-primary h-8" disabled={!contrastOk || (!target && !name.trim())}>
-              Speichern
+              {uiText("Speichern")}
             </button>
             <button type="button" className="btn-ghost h-8" onClick={() => setMode(null)}>
-              Abbrechen
+              {uiText("Abbrechen")}
             </button>
           </div>
         </form>
@@ -167,7 +167,7 @@ export function SaveToLibrary({ kind, title, blocks, defaultName }: { kind: Libr
     return (
       <div>
         <button className="btn-ghost h-8 px-2 text-fobu" disabled={blocks.length === 0} onClick={() => (setOpen(true), setName(defaultName), setMsg(null))}>
-          <Library size={14} /> {kind === "page" ? "Seite als Baustein speichern" : "In Bausteinbibliothek speichern"}
+          <Library size={14} /> {kind === "page" ? uiText("Seite als Baustein speichern") : uiText("In Bausteinbibliothek speichern")}
         </button>
         {msg && (
           <p role="status" className="px-2 text-xs text-fobu-deep">
@@ -184,17 +184,17 @@ export function SaveToLibrary({ kind, title, blocks, defaultName }: { kind: Libr
         try {
           await api.addToLibrary(name.trim(), kind, { ...(title ? { title } : {}), blocks });
           setOpen(false);
-          setMsg({ ok: true, text: `„${name.trim()}“ liegt jetzt in der Bausteinbibliothek – für alle im Team.` });
+          setMsg({ ok: true, text: uiText("„{0}“ liegt jetzt in der Bausteinbibliothek – für alle im Team.", name.trim()) });
         } catch (err) {
-          setMsg({ ok: false, text: errText(err, "Speichern fehlgeschlagen.") });
+          setMsg({ ok: false, text: errText(err, uiText("Speichern fehlgeschlagen.")) });
         }
       }}
     >
       <label className="block">
-        <span className="label">Name des Bausteins</span>
+        <span className="label">{uiText("Name des Bausteins")}</span>
         <input className="input" value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />
       </label>
-      <p className="text-xs text-mute">Beim Einfügen entsteht immer eine Kopie; spätere Änderungen am Baustein wirken nicht auf bestehende Formulare.</p>
+      <p className="text-xs text-mute">{uiText("Beim Einfügen entsteht immer eine Kopie; spätere Änderungen am Baustein wirken nicht auf bestehende Formulare.")}</p>
       {msg && !msg.ok && (
         <p role="alert" className="text-xs text-danger">
           {msg.text}
@@ -202,10 +202,10 @@ export function SaveToLibrary({ kind, title, blocks, defaultName }: { kind: Libr
       )}
       <div className="flex gap-2">
         <button className="btn-primary h-8" disabled={!name.trim()}>
-          Speichern
+          {uiText("Speichern")}
         </button>
         <button type="button" className="btn-ghost h-8" onClick={() => setOpen(false)}>
-          Abbrechen
+          {uiText("Abbrechen")}
         </button>
       </div>
     </form>
@@ -220,7 +220,7 @@ export function LibraryInsertDialog({ pageIndex, onClose }: { pageIndex: number;
   const [items, setItems] = useState<LibraryItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  useEffect(() => void api.library().then(setItems, (e) => setError(errText(e, "Bibliothek konnte nicht geladen werden."))), []);
+  useEffect(() => void api.library().then(setItems, (e) => setError(errText(e, uiText("Bibliothek konnte nicht geladen werden.")))), []);
 
   const insert = (item: LibraryItem, asPage: boolean) => {
     let firstId: string | null = null;
@@ -248,21 +248,21 @@ export function LibraryInsertDialog({ pageIndex, onClose }: { pageIndex: number;
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <Library size={17} className="text-fobu" aria-hidden="true" />
           <h2 id="lib-h" className="flex-1 font-bold">
-            Aus Bausteinbibliothek einfügen
+            {uiText("Aus Bausteinbibliothek einfügen")}
           </h2>
-          <button className="icon-btn" aria-label="Schließen" autoFocus onClick={onClose}>
+          <button className="icon-btn" aria-label={uiText("Schließen")} autoFocus onClick={onClose}>
             <X size={16} />
           </button>
         </header>
         <div className="space-y-3 overflow-y-auto p-4">
-          <p className="text-xs text-mute">Eingefügt wird eine Kopie mit neuen Feldern. Bedingungen, die sich auf Fragen außerhalb des Bausteins beziehen, entfallen.</p>
-          {items && items.length > 4 && <input className="input" type="search" aria-label="Bausteine durchsuchen" placeholder="Suchen" value={q} onChange={(e) => setQ(e.target.value)} />}
+          <p className="text-xs text-mute">{uiText("Eingefügt wird eine Kopie mit neuen Feldern. Bedingungen, die sich auf Fragen außerhalb des Bausteins beziehen, entfallen.")}</p>
+          {items && items.length > 4 && <input className="input" type="search" aria-label={uiText("Bausteine durchsuchen")} placeholder={uiText("Suchen")} value={q} onChange={(e) => setQ(e.target.value)} />}
           {error && (
             <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}
-          {items && items.length === 0 && <p className="text-sm text-mute">Noch keine Bausteine. Speichere eine Seite oder Frage über ihre Einstellungen („Als Baustein speichern“).</p>}
+          {items && items.length === 0 && <p className="text-sm text-mute">{uiText("Noch keine Bausteine. Speichere eine Seite oder Frage über ihre Einstellungen („Als Baustein speichern“).")}</p>}
           <ul className="space-y-2">
             {shown.map((i) => {
               const labels = i.content.blocks.filter(isField).map((b) => b.label);
@@ -270,16 +270,16 @@ export function LibraryInsertDialog({ pageIndex, onClose }: { pageIndex: number;
                 <li key={i.id} className="rounded-lg border border-line p-3">
                   <p className="font-semibold">{i.name}</p>
                   <p className="text-xs text-mute">
-                    {i.kind === "page" ? "Seite" : "Fragen"} · {labels.length} {labels.length === 1 ? "Frage" : "Fragen"}
-                    {i.author ? ` · von ${i.author}` : ""}
+                    {i.kind === "page" ? uiText("Seite") : uiText("Fragen")} · {labels.length} {labels.length === 1 ? uiText("Frage") : uiText("Fragen")}
+                    {i.author ? uiText(" · von {0}", i.author) : ""}
                   </p>
                   {labels.length > 0 && <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{labels.slice(0, 5).join(" · ")}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button className="btn-outline h-8" onClick={() => insert(i, false)}>
-                      Auf diese Seite einfügen
+                      {uiText("Auf diese Seite einfügen")}
                     </button>
                     <button className="btn-ghost h-8" onClick={() => insert(i, true)}>
-                      Als neue Seite einfügen
+                      {uiText("Als neue Seite einfügen")}
                     </button>
                   </div>
                 </li>
@@ -328,9 +328,9 @@ export function SaveTemplateDialog({ formId, title, onClose }: { formId: string;
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <BookmarkPlus size={17} className="text-fobu" aria-hidden="true" />
           <h2 id="tpl-h" className="flex-1 font-bold">
-            Als Vorlage speichern
+            {uiText("Als Vorlage speichern")}
           </h2>
-          <button className="icon-btn" aria-label="Schließen" autoFocus onClick={onClose}>
+          <button className="icon-btn" aria-label={uiText("Schließen")} autoFocus onClick={onClose}>
             <X size={16} />
           </button>
         </header>
@@ -340,7 +340,7 @@ export function SaveTemplateDialog({ formId, title, onClose }: { formId: string;
               <Check size={16} aria-hidden="true" /> {done}
             </p>
             <button className="btn-primary" onClick={onClose}>
-              Fertig
+              {uiText("Fertig")}
             </button>
           </div>
         ) : (
@@ -352,35 +352,35 @@ export function SaveTemplateDialog({ formId, title, onClose }: { formId: string;
                 const r = await api.saveAsTemplate(formId, name.trim(), description.trim(), replaceId || undefined, def ?? undefined);
                 setDone(
                   r.replaced
-                    ? `Vorlage „${name.trim()}“ aktualisiert. Bestehende Formulare aus dieser Vorlage bleiben unverändert.`
-                    : `Vorlage „${name.trim()}“ gespeichert – sie erscheint unter „Neues Formular“ → „Eigene Vorlagen“.`,
+                    ? uiText("Vorlage „{0}“ aktualisiert. Bestehende Formulare aus dieser Vorlage bleiben unverändert.", name.trim())
+                    : uiText("Vorlage „{0}“ gespeichert – sie erscheint unter „Neues Formular“ → „Eigene Vorlagen“.", name.trim()),
                 );
               } catch (err) {
-                setError(errText(err, "Speichern fehlgeschlagen."));
+                setError(errText(err, uiText("Speichern fehlgeschlagen.")));
               }
             }}
           >
-            <p className="text-sm text-ink-soft">Gespeichert wird der aktuelle Entwurf mit Fragen, Logik, Design und Einstellungen. Wer die Vorlage nutzt, bekommt eine eigene Kopie.</p>
+            <p className="text-sm text-ink-soft">{uiText("Gespeichert wird der aktuelle Entwurf mit Fragen, Logik, Design und Einstellungen. Wer die Vorlage nutzt, bekommt eine eigene Kopie.")}</p>
             {templates.length > 0 && (
               <label className="block">
-                <span className="label">Speichern als</span>
+                <span className="label">{uiText("Speichern als")}</span>
                 <select className="input" value={replaceId} onChange={(e) => setReplaceId(e.target.value)}>
-                  <option value="">Neue Vorlage</option>
+                  <option value="">{uiText("Neue Vorlage")}</option>
                   {templates.map((t) => (
                     <option key={t.id} value={t.id}>
-                      „{t.name}“ ersetzen
+                      {uiText("„{0}“ ersetzen", t.name)}
                     </option>
                   ))}
                 </select>
               </label>
             )}
             <label className="block">
-              <span className="label">Name der Vorlage</span>
+              <span className="label">{uiText("Name der Vorlage")}</span>
               <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="block">
-              <span className="label">Beschreibung (optional)</span>
-              <input className="input" value={description} maxLength={300} placeholder="Wofür ist die Vorlage gedacht?" onChange={(e) => setDescription(e.target.value)} />
+              <span className="label">{uiText("Beschreibung (optional)")}</span>
+              <input className="input" value={description} maxLength={300} placeholder={uiText("Wofür ist die Vorlage gedacht?")} onChange={(e) => setDescription(e.target.value)} />
             </label>
             {error && (
               <p role="alert" className="text-sm text-danger">
@@ -388,7 +388,7 @@ export function SaveTemplateDialog({ formId, title, onClose }: { formId: string;
               </p>
             )}
             <button className="btn-primary" disabled={!name.trim()}>
-              {replaceId ? "Vorlage aktualisieren" : "Vorlage speichern"}
+              {replaceId ? uiText("Vorlage aktualisieren") : uiText("Vorlage speichern")}
             </button>
           </form>
         )}

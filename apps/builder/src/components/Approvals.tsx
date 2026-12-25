@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleHelp, Clock, Plus, Trash2, XCircle } from "lucide-react";
 import { api, ApiError, type ApprovalConfig, type ApprovalDetail, type ApprovalStatus, type ApprovalStep } from "../lib/api";
@@ -9,16 +10,16 @@ import type { Member } from "./SubmissionDrawer";
  * Entscheidung mit Protokoll im Antwortdetail.
  */
 
-const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
-const fmtDay = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
+const fmt = { format: (value: Date | number) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "medium", timeStyle: "short" }).format(value) };
+const fmtDay = { format: (value: Date | number) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "medium" }).format(value) };
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 export const APPROVAL: Record<ApprovalStatus, { label: string; cls: string }> = {
-  pending: { label: "wartet", cls: "bg-warn-tint text-warn" },
-  query: { label: "Rückfrage offen", cls: "bg-black/5 text-ink-soft" },
-  approved: { label: "freigegeben", cls: "bg-fobu-deep text-paper" },
-  rejected: { label: "abgelehnt", cls: "bg-danger-tint text-danger" },
-  withdrawn: { label: "zurückgezogen", cls: "bg-black/5 text-mute" },
+  pending: { get label() { return uiText("wartet"); }, cls: "bg-warn-tint text-warn" },
+  query: { get label() { return uiText("Rückfrage offen"); }, cls: "bg-black/5 text-ink-soft" },
+  approved: { get label() { return uiText("freigegeben"); }, cls: "bg-fobu-deep text-paper" },
+  rejected: { get label() { return uiText("abgelehnt"); }, cls: "bg-danger-tint text-danger" },
+  withdrawn: { get label() { return uiText("zurückgezogen"); }, cls: "bg-black/5 text-mute" },
 };
 
 export function ApprovalBadge({ approval, steps }: { approval: { status: ApprovalStatus; step: number; dueAt: string | null; stepName?: string | null }; steps: ApprovalStep[] }) {
@@ -30,7 +31,7 @@ export function ApprovalBadge({ approval, steps }: { approval: { status: Approva
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <span className={`inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold ${a.cls}`}>{a.label}</span>
       {step && <span className="text-xs text-mute">{step}</span>}
-      {overdue && <span className="text-xs font-semibold text-danger">überfällig</span>}
+      {overdue && <span className="text-xs font-semibold text-danger">{uiText("überfällig")}</span>}
     </span>
   );
 }
@@ -48,7 +49,7 @@ export function ApprovalSettings(props: {
 }) {
   const [outdated, setOutdated] = useState<{ count: number; moves: Array<{ from: string; to: string; count: number }> } | null>(null);
   const [enabled, setEnabled] = useState(props.value.enabled);
-  const [steps, setSteps] = useState<ApprovalStep[]>(props.value.steps.length ? props.value.steps : [{ id: shortId(), name: "Freigabe", approverIds: [], deadlineDays: 3 }]);
+  const [steps, setSteps] = useState<ApprovalStep[]>(props.value.steps.length ? props.value.steps : [{ id: shortId(), name: uiText("Freigabe"), approverIds: [], deadlineDays: 3 }]);
   const [emailField, setEmailField] = useState(props.value.applicantEmailFieldId ?? "");
   const [notify, setNotify] = useState(props.value.notifyApplicant);
   const [error, setError] = useState<string | null>(null);
@@ -56,14 +57,13 @@ export function ApprovalSettings(props: {
   return (
     <section aria-labelledby="approval-h" className="space-y-3 border-b border-line bg-desk/40 p-4 text-sm">
       <h3 id="approval-h" className="font-bold">
-        Freigabeprozess
+        {uiText("Freigabeprozess")}
       </h3>
       <p className="text-mute">
-        Für Anträge (Urlaub, Beschaffung, Genehmigungen): Jede neue Antwort durchläuft die Schritte der Reihe nach. Freigebende bekommen eine Mail, können freigeben, ablehnen oder zurückfragen. Alles
-        wird protokolliert.
+        {uiText("Für Anträge (Urlaub, Beschaffung, Genehmigungen): Jede neue Antwort durchläuft die Schritte der Reihe nach. Freigebende bekommen eine Mail, können freigeben, ablehnen oder zurückfragen. Alles wird protokolliert.")}
       </p>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Freigabeprozess für neue Antworten verwenden
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> {uiText("Freigabeprozess für neue Antworten verwenden")}
       </label>
       {enabled && (
         <>
@@ -71,28 +71,28 @@ export function ApprovalSettings(props: {
             {steps.map((s, i) => (
               <li key={s.id} className="space-y-2 rounded-md border border-line bg-paper p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-mute">Schritt {i + 1}</span>
-                  <input className="input h-8 w-48 py-0" aria-label={`Schritt ${i + 1}: Name`} value={s.name} maxLength={60} onChange={(e) => update(i, { name: e.target.value })} />
+                  <span className="text-xs font-semibold text-mute">{uiText("Schritt")} {i + 1}</span>
+                  <input className="input h-8 w-48 py-0" aria-label={uiText("Schritt {0}: Name", i + 1)} value={s.name} maxLength={60} onChange={(e) => update(i, { name: e.target.value })} />
                   <label className="flex items-center gap-1.5">
-                    Frist
+                    {uiText("Frist")}
                     <input
                       className="input h-8 w-20 py-0"
                       type="number"
                       min={1}
                       max={365}
-                      aria-label={`Schritt ${i + 1}: Frist in Tagen`}
+                      aria-label={uiText("Schritt {0}: Frist in Tagen", i + 1)}
                       value={s.deadlineDays ?? ""}
                       placeholder="–"
                       onChange={(e) => update(i, { deadlineDays: e.target.value ? Number(e.target.value) : null })}
                     />
-                    Tage
+                    {uiText("Tage")}
                   </label>
-                  <button className="icon-btn ml-auto" aria-label={`Schritt ${i + 1} entfernen`} disabled={steps.length <= 1} onClick={() => setSteps((cur) => cur.filter((_, j) => j !== i))}>
+                  <button className="icon-btn ml-auto" aria-label={uiText("Schritt {0} entfernen", i + 1)} disabled={steps.length <= 1} onClick={() => setSteps((cur) => cur.filter((_, j) => j !== i))}>
                     <Trash2 size={14} />
                   </button>
                 </div>
                 <fieldset>
-                  <legend className="mb-1 text-xs text-mute">Wer gibt frei? (eine Person genügt)</legend>
+                  <legend className="mb-1 text-xs text-mute">{uiText("Wer gibt frei? (eine Person genügt)")}</legend>
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
                     {props.members.map((m) => (
                       <label key={m.id} className="flex items-center gap-1.5">
@@ -111,13 +111,13 @@ export function ApprovalSettings(props: {
           </ol>
           {steps.length < 5 && (
             <button className="btn-ghost h-8" onClick={() => setSteps((cur) => [...cur, { id: shortId(), name: "", approverIds: [], deadlineDays: null }])}>
-              <Plus size={14} /> Weiteren Schritt anhängen
+              <Plus size={14} /> {uiText("Weiteren Schritt anhängen")}
             </button>
           )}
           <label className="block max-w-sm">
-            <span className="label">E-Mail der antwortenden Person (für Rückfragen und Entscheidung)</span>
+            <span className="label">{uiText("E-Mail der antwortenden Person (für Rückfragen und Entscheidung)")}</span>
             <select className="input" value={emailField} onChange={(e) => setEmailField(e.target.value)}>
-              <option value="">automatisch (erstes E-Mail-Feld)</option>
+              <option value="">{uiText("automatisch (erstes E-Mail-Feld)")}</option>
               {props.emailFields.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.label}
@@ -126,9 +126,9 @@ export function ApprovalSettings(props: {
             </select>
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Entscheidung (freigegeben/abgelehnt) per Mail mitteilen
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> {uiText("Entscheidung (freigegeben/abgelehnt) per Mail mitteilen")}
           </label>
-          {!props.emailFields.length && <p className="text-xs text-warn">Das Formular hat kein E-Mail-Feld – Rückfragen und Entscheidungen können dann nicht zugestellt werden.</p>}
+          {!props.emailFields.length && <p className="text-xs text-warn">{uiText("Das Formular hat kein E-Mail-Feld – Rückfragen und Entscheidungen können dann nicht zugestellt werden.")}</p>}
         </>
       )}
       <div className="flex flex-wrap gap-2">
@@ -141,14 +141,14 @@ export function ApprovalSettings(props: {
               if (r.openOutdated > 0) setOutdated(await api.approvalOpenPreview(props.formId));
               else props.onCancel();
             } catch (e) {
-              setError(errText(e, "Konnte nicht gespeichert werden."));
+              setError(errText(e, uiText("Konnte nicht gespeichert werden.")));
             }
           }}
         >
-          Speichern
+          {uiText("Speichern")}
         </button>
         <button className="btn-ghost h-8" onClick={props.onCancel}>
-          Abbrechen
+          {uiText("Abbrechen")}
         </button>
         {error && (
           <span role="alert" className="text-danger">
@@ -159,11 +159,11 @@ export function ApprovalSettings(props: {
       {outdated && (
         <div role="status" className="space-y-2 rounded-md border border-warn/50 bg-warn-tint p-3">
           <p>
-            <b>Gespeichert – gilt für neue Antworten.</b> {outdated.count} laufende {outdated.count === 1 ? "Freigabe folgt" : "Freigaben folgen"} weiter dem bisherigen Ablauf.
+            <b>{uiText("Gespeichert – gilt für neue Antworten.")}</b> {outdated.count} {uiText("laufende")} {outdated.count === 1 ? uiText("Freigabe folgt") : uiText("Freigaben folgen")} {uiText("weiter dem bisherigen Ablauf.")}
           </p>
           {enabled && (
             <>
-              <p className="text-ink-soft">Umstellen auf den neuen Ablauf würde bewirken:</p>
+              <p className="text-ink-soft">{uiText("Umstellen auf den neuen Ablauf würde bewirken:")}</p>
               <ul className="list-disc pl-5">
                 {outdated.moves.map((m) => (
                   <li key={`${m.from}-${m.to}`}>
@@ -183,15 +183,15 @@ export function ApprovalSettings(props: {
                     setOutdated(null);
                     if (r.migrated >= 0) props.onCancel();
                   } catch (e) {
-                    setError(errText(e, "Umstellen fehlgeschlagen."));
+                    setError(errText(e, uiText("Umstellen fehlgeschlagen.")));
                   }
                 }}
               >
-                Laufende Freigaben umstellen
+                {uiText("Laufende Freigaben umstellen")}
               </button>
             )}
             <button className="btn-ghost h-8" onClick={props.onCancel}>
-              Bisherigen Ablauf behalten
+              {uiText("Bisherigen Ablauf behalten")}
             </button>
           </div>
         </div>
@@ -203,15 +203,15 @@ export function ApprovalSettings(props: {
 /* ---------- Antwortdetail ---------- */
 
 const ACTION: Record<ApprovalDetail["events"][number]["action"], string> = {
-  started: "Freigabe gestartet",
-  approved: "Freigegeben",
-  rejected: "Abgelehnt",
-  query: "Rückfrage gestellt",
-  answered: "Rückfrage beantwortet (antwortende Person)",
-  overdue: "Frist überschritten – Erinnerung verschickt",
-  migrated: "Auf geänderten Ablauf umgestellt",
-  edited: "Angaben geändert",
-  withdrawn: "Zurückgezogen (Antwort storniert)",
+  get started() { return uiText("Freigabe gestartet"); },
+  get approved() { return uiText("Freigegeben"); },
+  get rejected() { return uiText("Abgelehnt"); },
+  get query() { return uiText("Rückfrage gestellt"); },
+  get answered() { return uiText("Rückfrage beantwortet (antwortende Person)"); },
+  get overdue() { return uiText("Frist überschritten – Erinnerung verschickt"); },
+  get migrated() { return uiText("Auf geänderten Ablauf umgestellt"); },
+  get edited() { return uiText("Angaben geändert"); },
+  get withdrawn() { return uiText("Zurückgezogen (Antwort storniert)"); },
 };
 
 export function ApprovalPanel({ formId, sid, onChanged }: { formId: string; sid: string; onChanged: () => void }) {
@@ -238,18 +238,18 @@ export function ApprovalPanel({ formId, sid, onChanged }: { formId: string; sid:
         ok: true,
         text:
           r.status === "approved"
-            ? "Freigegeben."
+            ? uiText("Freigegeben.")
             : r.status === "rejected"
-              ? "Abgelehnt."
+              ? uiText("Abgelehnt.")
               : r.status === "query"
-                ? "Rückfrage verschickt."
-                : `Weiter an Schritt ${r.step + 1}: ${d.steps[r.step]?.name ?? ""}`,
+                ? uiText("Rückfrage verschickt.")
+                : uiText("Weiter an Schritt {0}: {1}", r.step + 1, d.steps[r.step]?.name ?? ""),
       });
       setComment("");
       load();
       onChanged();
     } catch (e) {
-      setMsg({ ok: false, text: errText(e, "Aktion fehlgeschlagen.") });
+      setMsg({ ok: false, text: errText(e, uiText("Aktion fehlgeschlagen.")) });
     } finally {
       setBusy(false);
     }
@@ -257,43 +257,43 @@ export function ApprovalPanel({ formId, sid, onChanged }: { formId: string; sid:
   return (
     <section className="border-b border-line px-4 py-4 print:hidden" aria-labelledby="appr-h">
       <h3 id="appr-h" className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold">
-        Freigabe <ApprovalBadge approval={a} steps={d.steps} />
+        {uiText("Freigabe")} <ApprovalBadge approval={a} steps={d.steps} />
       </h3>
-      {d.outdated && <p className="mb-1 text-xs text-mute">Läuft nach dem Ablauf, der beim Absenden galt (inzwischen geändert).</p>}
+      {d.outdated && <p className="mb-1 text-xs text-mute">{uiText("Läuft nach dem Ablauf, der beim Absenden galt (inzwischen geändert).")}</p>}
       {open && step && (
         <p className="text-sm text-ink-soft">
-          Schritt {a.step + 1} von {d.steps.length}: <strong>{step.name}</strong>
+          {uiText("Schritt")} {a.step + 1} {uiText("von")} {d.steps.length}: <strong>{step.name}</strong>
           {a.dueAt && (
             <>
               {" "}
-              · Frist {fmtDay.format(new Date(a.dueAt))}
-              {new Date(a.dueAt) < new Date() && a.status === "pending" && <span className="font-semibold text-danger"> (überfällig)</span>}
+              {uiText("· Frist")} {fmtDay.format(new Date(a.dueAt))}
+              {new Date(a.dueAt) < new Date() && a.status === "pending" && <span className="font-semibold text-danger"> {uiText("(überfällig)")}</span>}
             </>
           )}
-          {a.status === "query" && <span className="block text-mute">Warten auf Antwort der antwortenden Person. Ihr könnt trotzdem entscheiden.</span>}
+          {a.status === "query" && <span className="block text-mute">{uiText("Warten auf Antwort der antwortenden Person. Ihr könnt trotzdem entscheiden.")}</span>}
         </p>
       )}
       {open && d.canDecide && (
         <div className="mt-3 space-y-2">
           <label className="sr-only" htmlFor="appr-comment">
-            Kommentar
+            {uiText("Kommentar")}
           </label>
           <textarea
             id="appr-comment"
             className="input h-16 py-2"
-            placeholder="Kommentar (bei Rückfrage: die Frage an die antwortende Person)"
+            placeholder={uiText("Kommentar (bei Rückfrage: die Frage an die antwortende Person)")}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
           />
           <div className="flex flex-wrap gap-2">
             <button className="btn-primary h-8" disabled={busy} onClick={() => void decide("approve")}>
-              <CheckCircle2 size={15} /> Freigeben
+              <CheckCircle2 size={15} /> {uiRegion() === "en-GB" ? "Approve" : uiText("Freigeben")}
             </button>
             <button className="btn-outline h-8 text-danger" disabled={busy} onClick={() => void decide("reject")}>
-              <XCircle size={15} /> Ablehnen
+              <XCircle size={15} /> {uiText("Ablehnen")}
             </button>
-            <button className="btn-ghost h-8" disabled={busy || !comment.trim()} title={comment.trim() ? undefined : "Erst die Frage ins Kommentarfeld schreiben"} onClick={() => void decide("query")}>
-              <CircleHelp size={15} /> Rückfrage
+            <button className="btn-ghost h-8" disabled={busy || !comment.trim()} title={comment.trim() ? undefined : uiText("Erst die Frage ins Kommentarfeld schreiben")} onClick={() => void decide("query")}>
+              <CircleHelp size={15} /> {uiText("Rückfrage")}
             </button>
           </div>
         </div>
@@ -303,7 +303,7 @@ export function ApprovalPanel({ formId, sid, onChanged }: { formId: string; sid:
           {msg.text}
         </p>
       )}
-      <ol className="mt-3 space-y-1.5 text-sm" aria-label="Freigabeprotokoll">
+      <ol className="mt-3 space-y-1.5 text-sm" aria-label={uiText("Freigabeprotokoll")}>
         {d.events.map((e) => (
           <li key={e.id} className="flex gap-2">
             <Clock size={13} className="mt-1 shrink-0 text-mute" aria-hidden="true" />
@@ -311,7 +311,7 @@ export function ApprovalPanel({ formId, sid, onChanged }: { formId: string; sid:
               <span className="font-semibold">{ACTION[e.action] ?? e.action}</span>
               {d.steps.length > 1 && e.action !== "started" && <span className="text-mute"> · {d.steps[e.step]?.name}</span>}
               <span className="block text-xs text-mute">
-                {e.author || e.authorEmail || (e.action === "answered" ? "Antwortende Person" : "System")} · {fmt.format(new Date(e.createdAt))}
+                {e.author || e.authorEmail || (e.action === "answered" ? uiText("Antwortende Person") : "System")} · {fmt.format(new Date(e.createdAt))}
               </span>
               {e.comment && <span className="mt-0.5 block whitespace-pre-wrap rounded bg-desk/70 px-2 py-1">{e.comment}</span>}
             </span>

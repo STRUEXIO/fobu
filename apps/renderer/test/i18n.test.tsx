@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
-import { workshop } from "@fobu/examples";
+import { quiz, workshop } from "@fobu/examples";
 import { setLocale } from "../src/lib/i18n";
 import { renderForm } from "./helpers";
 
@@ -36,4 +36,14 @@ describe("Sprachen", () => {
     renderForm(workshop);
     expect(screen.queryByLabelText("Sprache")).toBeNull();
   });
+});
+
+it("keeps a quiz choice across language changes", async () => {
+  const user = userEvent.setup();
+  renderForm({ ...quiz, settings: { ...quiz.settings, mode: "classic", languages: ["en"] },
+    translations: { en: { "choice.f_q1.a": "Hydrogen and oxygen", "block.f_q1.label": "What is water made of?" } } });
+  const choice = await screen.findByRole("radio", { name: /Hydrogen and oxygen/ });
+  await user.click(choice);
+  await user.selectOptions(screen.getByLabelText("Language"), "de");
+  expect((screen.getByRole("radio", { name: /Wasserstoff und Sauerstoff/ }) as HTMLInputElement).checked).toBe(true);
 });

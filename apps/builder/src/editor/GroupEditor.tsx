@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Eye, Plus, Trash2 } from "lucide-react";
 import { type FieldOf, GROUP_SUBFIELD_TYPES, type GroupSubField } from "@fobu/schema";
@@ -51,21 +52,21 @@ export function GroupEditor({ field, onChange }: { field: FieldOf<"group">; onCh
   return (
     <div className="mt-2 rounded-lg border border-dashed border-line-strong p-3">
       <p className="mb-2 text-xs font-semibold text-mute">
-        Je „{field.itemLabel}“ gefragt · {field.minItems > 1 ? `mind. ${field.minItems}, ` : ""}höchstens {field.maxItems}
+        {uiText("Je „{0}“ gefragt ·", field.itemLabel)} {field.minItems > 1 ? (uiText("mind. {0},", field.minItems) + " ") : ""}{uiText("höchstens")} {field.maxItems}
       </p>
-      {subs.length === 0 && <p className="mb-2 text-sm text-mute">Noch keine Unterfragen – füge unten die erste hinzu.</p>}
+      {subs.length === 0 && <p className="mb-2 text-sm text-mute">{uiText("Noch keine Unterfragen – füge unten die erste hinzu.")}</p>}
       <ol className="space-y-2">
         {subs.map((s, i) => (
           <li key={s.id} className="rounded-md bg-desk/50 p-2">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 className="ghost-input min-w-40 flex-1 font-semibold"
-                aria-label={`Unterfrage ${i + 1}`}
-                placeholder={`Unterfrage ${i + 1}`}
+                aria-label={uiText("Unterfrage {0}", i + 1)}
+                placeholder={uiText("Unterfrage {0}", i + 1)}
                 value={s.label}
                 onChange={(e) => setLabel(i, e.target.value)}
               />
-              <select className="input h-8 w-auto text-sm" aria-label={`Feldtyp von Unterfrage ${i + 1}`} value={s.type} onChange={(e) => changeType(i, e.target.value)}>
+              <select className="input h-8 w-auto text-sm" aria-label={uiText("Feldtyp von Unterfrage {0}", i + 1)} value={s.type} onChange={(e) => changeType(i, e.target.value)}>
                 {SUB_TYPES.map((c) => (
                   <option key={c.type} value={c.type}>
                     {c.label}
@@ -73,7 +74,7 @@ export function GroupEditor({ field, onChange }: { field: FieldOf<"group">; onCh
                 ))}
               </select>
               <label className="flex items-center gap-1 text-sm">
-                <input type="checkbox" checked={s.required} onChange={(e) => update(i, { required: e.target.checked })} /> Pflicht
+                <input type="checkbox" checked={s.required} onChange={(e) => update(i, { required: e.target.checked })} /> {uiText("Pflicht")}
               </label>
               <button
                 type="button"
@@ -81,30 +82,30 @@ export function GroupEditor({ field, onChange }: { field: FieldOf<"group">; onCh
                 aria-expanded={logicOpen.has(s.id) || !!s.visibleIf}
                 onClick={() => toggleLogic(s.id)}
               >
-                <Eye size={13} aria-hidden="true" /> {s.visibleIf ? "bedingt" : "Bedingung"}
+                <Eye size={13} aria-hidden="true" /> {s.visibleIf ? uiText("bedingt") : uiText("Bedingung")}
               </button>
               <span className="flex">
-                <button type="button" className="icon-btn size-7" aria-label={`Unterfrage ${i + 1} nach oben`} disabled={i === 0} onClick={() => move(i, -1)}>
+                <button type="button" className="icon-btn size-7" aria-label={uiText("Unterfrage {0} nach oben", i + 1)} disabled={i === 0} onClick={() => move(i, -1)}>
                   <ArrowUp size={14} />
                 </button>
-                <button type="button" className="icon-btn size-7" aria-label={`Unterfrage ${i + 1} nach unten`} disabled={i === subs.length - 1} onClick={() => move(i, 1)}>
+                <button type="button" className="icon-btn size-7" aria-label={uiText("Unterfrage {0} nach unten", i + 1)} disabled={i === subs.length - 1} onClick={() => move(i, 1)}>
                   <ArrowDown size={14} />
                 </button>
-                <button type="button" className="icon-btn size-7 hover:text-danger" aria-label={`Unterfrage ${i + 1} entfernen`} onClick={() => onChange(subs.filter((_, j) => j !== i))}>
+                <button type="button" className="icon-btn size-7 hover:text-danger" aria-label={uiText("Unterfrage {0} entfernen", i + 1)} onClick={() => onChange(subs.filter((_, j) => j !== i))}>
                   <Trash2 size={14} />
                 </button>
               </span>
             </div>
             {"choices" in s && (
-              <ChoiceList field={s} list={s.choices} placeholder="Option" onChange={(choices) => update(i, { choices } as Partial<GroupSubField>)} />
+              <ChoiceList field={s} list={s.choices} placeholder={uiText("Option")} onChange={(choices) => update(i, { choices } as Partial<GroupSubField>)} />
             )}
             {def && (logicOpen.has(s.id) || s.visibleIf) && (
               <div className="mt-2 rounded-md border border-line bg-paper p-2">
-                <p className="mb-1 text-xs text-mute">Nur in diesem „{field.itemLabel}“ zeigen, wenn …</p>
+                <p className="mb-1 text-xs text-mute">{uiText("Nur in diesem „{0}“ zeigen, wenn …", field.itemLabel)}</p>
                 <ConditionEditor
                   value={s.visibleIf}
                   sources={{ def, fields: [...before, ...subs.slice(0, i)] }}
-                  emptyLabel="Immer zeigen."
+                  emptyLabel={uiText("Immer zeigen.")}
                   onChange={(c) => onChange(subs.map((x, j) => (j === i ? ({ ...x, ...(c ? { visibleIf: c } : {}), ...(c ? {} : { visibleIf: undefined }) } as GroupSubField) : x)))}
                 />
               </div>
@@ -114,16 +115,16 @@ export function GroupEditor({ field, onChange }: { field: FieldOf<"group">; onCh
       </ol>
       <label className="mt-2 flex items-center gap-2 text-sm text-mute">
         <Plus size={14} aria-hidden="true" />
-        <span className="sr-only">Unterfrage hinzufügen</span>
+        <span className="sr-only">{uiText("Unterfrage hinzufügen")}</span>
         <select
           className="input h-8 w-auto text-sm"
-          aria-label="Unterfrage hinzufügen"
+          aria-label={uiText("Unterfrage hinzufügen")}
           value=""
           onChange={(e) => {
             if (e.target.value) add(e.target.value);
           }}
         >
-          <option value="">Unterfrage hinzufügen …</option>
+          <option value="">{uiText("Unterfrage hinzufügen …")}</option>
           {SUB_TYPES.map((c) => (
             <option key={c.type} value={c.type}>
               {c.label}

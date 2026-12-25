@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { Check, Sparkles, Undo2, X } from "lucide-react";
 import { type FormDefinition, FormDefinition as FormSchema } from "@fobu/schema";
@@ -5,7 +6,7 @@ import { type DefinitionChange, diffDefinitions } from "@fobu/engine";
 import { api, ApiError } from "../lib/api";
 import { useEditor } from "../lib/store";
 
-const IDEAS = ["Füge einen Notfallkontakt hinzu", "Übersetze das Formular ins Englische", "Formuliere die Fragen kürzer und freundlicher", "Mach die Telefonnummer optional"];
+const IDEAS = () => [uiText("Füge einen Notfallkontakt hinzu"), uiText("Übersetze das Formular ins Englische"), uiText("Formuliere die Fragen kürzer und freundlicher"), uiText("Mach die Telefonnummer optional")];
 
 /** KI-Befehl: Anweisung in Worten → Vorschau der Änderungen → bewusst übernehmen (ein Schritt, rückgängig mit Strg+Z). */
 export function AiCommand({ onClose }: { onClose: () => void }) {
@@ -36,7 +37,7 @@ export function AiCommand({ onClose }: { onClose: () => void }) {
       else setResult(r);
       setText("");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Das hat nicht geklappt.");
+      setError(e instanceof ApiError ? e.message : uiText("Das hat nicht geklappt."));
     } finally {
       setBusy(false);
     }
@@ -55,7 +56,7 @@ export function AiCommand({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div role="dialog" aria-label="KI-Befehl" className="absolute inset-x-0 top-14 z-30 border-b border-line bg-paper px-4 py-3 shadow-lg">
+    <div role="dialog" aria-label={uiText("KI-Befehl")} className="absolute inset-x-0 top-14 z-30 border-b border-line bg-paper px-4 py-3 shadow-lg">
       <form
         className="mx-auto flex max-w-3xl items-center gap-2"
         onSubmit={(e) => {
@@ -64,18 +65,18 @@ export function AiCommand({ onClose }: { onClose: () => void }) {
         }}
       >
         <Sparkles size={18} className={`shrink-0 text-fobu ${busy ? "animate-pulse" : ""}`} aria-hidden="true" />
-        <input ref={input} className="input" placeholder="Was soll sich ändern? z. B. „Füge eine Frage nach Allergien hinzu“" aria-label="KI-Befehl" value={text} disabled={busy} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Escape" && onClose()} />
+        <input ref={input} className="input" placeholder={uiText("Was soll sich ändern? z. B. „Füge eine Frage nach Allergien hinzu“")} aria-label={uiText("KI-Befehl")} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Escape" && onClose()} />
         <button className="btn-primary shrink-0" disabled={busy || text.trim().length < 3}>
-          {busy ? "Arbeitet …" : "Ausführen"}
+          {busy ? uiText("Arbeitet …") : uiText("Ausführen")}
         </button>
-        <button type="button" className="icon-btn shrink-0" aria-label="KI-Befehl schließen" onClick={onClose}>
+        <button type="button" className="icon-btn shrink-0" aria-label={uiText("KI-Befehl schließen")} onClick={onClose}>
           <X size={16} />
         </button>
       </form>
       <div className="mx-auto mt-2 max-w-3xl">
         {!result && !pending && !error && !busy && (
           <div className="flex flex-wrap gap-1.5">
-            {IDEAS.map((i) => (
+            {IDEAS().map((i) => (
               <button key={i} type="button" className="rounded-full bg-desk px-2.5 py-1 text-xs text-ink-soft hover:bg-fobu-tint" onClick={() => setText(i)}>
                 {i}
               </button>
@@ -89,7 +90,7 @@ export function AiCommand({ onClose }: { onClose: () => void }) {
         )}
         {pending && (
           <div role="status" className="space-y-2 text-sm">
-            <p className="font-semibold">{pending.summary || "Vorschlag der KI"} – bitte prüfen:</p>
+            <p className="font-semibold">{pending.summary || uiText("Vorschlag der KI")} {uiText("– bitte prüfen:")}</p>
             <ul className="max-h-48 space-y-0.5 overflow-y-auto rounded-md bg-desk p-2">
               {pending.changes.map((c, i) => (
                 <li key={i} className="flex gap-2">
@@ -100,13 +101,13 @@ export function AiCommand({ onClose }: { onClose: () => void }) {
                 </li>
               ))}
             </ul>
-            {pending.skipped.length > 0 && <p className="text-warn">Nicht umgesetzt: {pending.skipped.join(" · ")}</p>}
+            {pending.skipped.length > 0 && <p className="text-warn">{uiText("Nicht umgesetzt:")} {pending.skipped.join(" · ")}</p>}
             <div className="flex gap-2">
               <button className="btn-primary h-8" onClick={accept}>
-                <Check size={14} /> Übernehmen
+                <Check size={14} /> {uiText("Übernehmen")}
               </button>
               <button className="btn-ghost h-8" onClick={() => setPending(null)}>
-                Verwerfen
+                {uiText("Verwerfen")}
               </button>
             </div>
           </div>
@@ -114,13 +115,13 @@ export function AiCommand({ onClose }: { onClose: () => void }) {
         {result && (
           <div role="status" className="flex flex-wrap items-start gap-3 text-sm">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{result.summary || (result.applied.length ? "Erledigt." : "Keine Änderung nötig.")}</p>
+              <p className="font-semibold">{result.summary || (result.applied.length ? uiText("Erledigt.") : uiText("Keine Änderung nötig."))}</p>
               {result.applied.length > 0 && <p className="text-mute">{result.applied.join(" · ")}</p>}
-              {result.skipped.length > 0 && <p className="text-warn">Nicht umgesetzt: {result.skipped.join(" · ")}</p>}
+              {result.skipped.length > 0 && <p className="text-warn">{uiText("Nicht umgesetzt:")} {result.skipped.join(" · ")}</p>}
             </div>
             {applied && result.applied.length > 0 && (
               <button className="btn-outline h-8 shrink-0" onClick={() => (undo(), setResult(null))}>
-                <Undo2 size={14} /> KI-Änderung rückgängig
+                <Undo2 size={14} /> {uiText("KI-Änderung rückgängig")}
               </button>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { X } from "lucide-react";
@@ -19,9 +20,9 @@ export function DateInput({
   value,
   onChange,
   label,
-  emptyText = "Kein Datum",
+  emptyText = uiText("Kein Datum"),
   className = "input",
-  clearLabel = "Leeren",
+  clearLabel = uiText("Leeren"),
   min,
   max,
   "aria-label": ariaLabel,
@@ -91,7 +92,7 @@ export function DateInput({
         onBlur={() => !value && setEditing(false)}
       />
     ) : (
-      <button ref={btnRef} type="button" id={id} className={`${className} min-w-0 flex-1 cursor-pointer text-left text-mute`} aria-label={`${name}: ${emptyText} – festlegen`} onClick={start}>
+      <button ref={btnRef} type="button" id={id} className={`${className} min-w-0 flex-1 cursor-pointer text-left text-mute`} aria-label={uiText("{0}: {1} – festlegen", name, emptyText)} onClick={start}>
         {emptyText}
       </button>
     );

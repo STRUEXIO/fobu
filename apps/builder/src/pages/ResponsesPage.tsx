@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { Floating } from "../components/Floating";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, ListChecks, Mail, Share2, Paperclip, PenSquare, Rows3, Rows4, Settings2, Stamp } from "lucide-react";
@@ -14,7 +15,7 @@ import { ApprovalBadge, ApprovalSettings } from "../components/Approvals";
 import { PaymentBadge } from "../components/Payments";
 import { ShareResults } from "../components/ShareResults";
 
-const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" });
+const fmt = { format: (value: Date | number) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "short", timeStyle: "short" }).format(value) };
 const plain = (s: string) => s.replace(/\{\{[^}]*\}\}/g, "…").replace(/\*\*|\*/g, "");
 
 function formatDuration(ms: number) {
@@ -34,14 +35,14 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
-const STATUS = {
-  confirmed: ["bestätigt", "bg-fobu-tint text-fobu-deep"],
-  waitlist: ["Warteliste", "bg-warn-tint text-warn"],
-  cancelled: ["storniert", "bg-black/5 text-mute line-through"],
-} as const;
+const STATUS = () => ({
+  confirmed: [uiText("bestätigt"), "bg-fobu-tint text-fobu-deep"],
+  waitlist: [uiText("Warteliste"), "bg-warn-tint text-warn"],
+  cancelled: [uiText("storniert"), "bg-black/5 text-mute line-through"],
+} as const);
 
 function StatusBadge({ status }: { status: Submission["status"] }) {
-  const [label, cls] = STATUS[status] ?? STATUS.confirmed;
+  const [label, cls] = STATUS()[status] ?? STATUS().confirmed;
   return <span className={`inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold ${cls}`}>{label}</span>;
 }
 
@@ -149,7 +150,7 @@ export function ResponsesPage({ formId }: { formId: string }) {
     return api.submissions(formId, 0, filter).then(
       (r) => (setSubs(r.items), setTotal(r.total), setSelected((cur) => new Set([...cur].filter((id) => r.items.some((x) => x.id === id))))),
       // Filter und Suche bleiben erhalten; nur die Liste meldet den Fehler.
-      (e) => setListError(message(e, "Antworten konnten nicht geladen werden.")),
+      (e) => setListError(message(e, uiText("Antworten konnten nicht geladen werden."))),
     );
   };
   const load = () => {
@@ -170,7 +171,7 @@ export function ResponsesPage({ formId }: { formId: string }) {
           void api.views(formId).then(setViews, () => {});
         }
       },
-      (e) => setLoadError(e instanceof ApiError && e.status === 404 ? "Formular nicht gefunden." : message(e, "Formular konnte nicht geladen werden.")),
+      (e) => setLoadError(e instanceof ApiError && e.status === 404 ? uiText("Formular nicht gefunden.") : message(e, uiText("Formular konnte nicht geladen werden."))),
     );
     void api.stats(formId).then(setStats, () => setStats(null));
   };
@@ -205,7 +206,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
       setSubs((cur) => [...cur, ...r.items.filter((x) => !cur.some((c) => c.id === x.id))]);
       setTotal(r.total);
     } catch (e) {
-      setListError(message(e, "Weitere Antworten konnten nicht geladen werden."));
+      setListError(message(e, uiText("Weitere Antworten konnten nicht geladen werden.")));
     } finally {
       setLoadingMore(false);
     }
@@ -230,7 +231,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
   const showPayment = form.draft.payment?.enabled || subs.some((x) => x.payment);
   const memberName = (id: string) => {
     const m = members.find((x) => x.id === id);
-    return m ? m.name || m.email : "ehemaliges Mitglied";
+    return m ? m.name || m.email : uiText("ehemaliges Mitglied");
   };
   const stateOf = (id: string) => process?.states.find((x) => x.id === id);
   const cell = dense ? "px-3 py-1" : "px-3 py-2.5";
@@ -261,7 +262,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-paper px-3">
-        <Link to="/" className="icon-btn" aria-label="Zurück zur Übersicht">
+        <Link to="/" className="icon-btn" aria-label={uiText("Zurück zur Übersicht")}>
           <ArrowLeft size={18} />
         </Link>
         <h1 className="truncate font-bold">{form.title}</h1>
@@ -269,33 +270,33 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
         <div className="ml-auto flex min-w-0 gap-2 overflow-x-auto">
           {atLeast(form.access, "manage") && (
             <button className="btn-outline h-8" onClick={() => setSharing(true)}>
-              <Share2 size={15} /> Ergebnisse teilen
+              <Share2 size={15} /> {uiText("Ergebnisse teilen")}
             </button>
           )}
           {atLeast(form.access, "responses") && (
             <>
               <Link to={`/forms/${formId}/einladungen`} className="btn-outline h-8">
-                <Mail size={15} /> Einladungen
+                <Mail size={15} /> {uiText("Einladungen")}
               </Link>
               {/* Check-in nur, wo er Sinn ergibt: Anmeldungen mit Kontingent/Warteliste oder Ticket in der Bestätigung. */}
               {(isRegistration(form) || hasStatus) && (
                 <Link to={`/forms/${formId}/checkin`} className="btn-outline h-8">
-                  <ListChecks size={15} /> Check-in
+                  <ListChecks size={15} /> {uiText("Check-in")}
                 </Link>
               )}
             </>
           )}
           {atLeast(form.access, "edit") && (
             <Link to={`/forms/${formId}`} className="btn-outline h-8">
-              <PenSquare size={15} /> Bearbeiten
+              <PenSquare size={15} /> {uiText("Bearbeiten")}
             </Link>
           )}
           {atLeast(form.access, "responses") && (
             <>
-              <a className="btn-primary h-8" href={`/api/v1/forms/${formId}/export.xlsx`}>
-                <Download size={15} /> Excel
+              <a className="btn-primary h-8" href={`/api/v1/forms/${formId}/export.xlsx?lang=${document.documentElement.lang}`}>
+                <Download size={15} /> {uiText("Excel")}
               </a>
-              <a className="btn-outline h-8" href={`/api/v1/forms/${formId}/export.csv`} title="CSV (Semikolon, UTF-8) – z. B. für andere Programme">
+              <a className="btn-outline h-8" href={`/api/v1/forms/${formId}/export.csv?lang=${document.documentElement.lang}`} title={uiText("CSV (Semikolon, UTF-8) – z. B. für andere Programme")}>
                 CSV
               </a>
             </>
@@ -306,26 +307,26 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-6 px-5 py-8">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi label="Aufrufe" value={stats ? String(stats.views) : "–"} hint={stats && stats.views < startedN ? "Zählung läuft erst seit Kurzem" : "Formular geöffnet"} />
+            <Kpi label={uiText("Aufrufe")} value={stats ? String(stats.views) : "–"} hint={stats && stats.views < startedN ? uiText("Zählung läuft erst seit Kurzem") : uiText("Formular geöffnet")} />
             <Kpi
-              label="Gestartet"
+              label={uiText("Gestartet")}
               value={stats ? String(Math.max(stats.starts, stats.started)) : "–"}
-              hint={stats && stats.views >= startedN && stats.views > 0 ? `${Math.round((startedN / stats.views) * 100)} % der Aufrufe` : "erste Antwort eingegeben"}
+              hint={stats && stats.views >= startedN && stats.views > 0 ? uiText("{0} % der Aufrufe", Math.round((startedN / stats.views) * 100)) : uiText("erste Antwort eingegeben")}
             />
-            <Kpi label="Abgeschickt" value={String(total)} hint={rate === null ? undefined : `${rate} % der Gestarteten`} />
-            <Kpi label="Ausfüllzeit" value={stats?.medianDurationMs ? formatDuration(stats.medianDurationMs) : "–"} hint="Median" />
+            <Kpi label={uiText("Abgeschickt")} value={String(total)} hint={rate === null ? undefined : uiText("{0} % der Gestarteten", rate)} />
+            <Kpi label={uiText("Ausfüllzeit")} value={stats?.medianDurationMs ? formatDuration(stats.medianDurationMs) : "–"} hint={uiText("Median")} />
           </div>
 
           {stats && stats.abandoned > 0 && (
             <section className="rounded-[var(--radius-card)] bg-paper p-5 shadow-[var(--shadow-paper)]">
-              <h2 className="mb-3 text-sm font-bold">Wo brechen Leute ab?</h2>
+              <h2 className="mb-3 text-sm font-bold">{uiText("Wo brechen Leute ab?")}</h2>
               <ul className="space-y-2">
                 {form.draft.pages.map((p, i) => {
                   const n = stats.abandonedAtPage[p.id] ?? 0;
                   const pct = Math.round((n / stats.abandoned) * 100);
                   return (
                     <li key={p.id} className="grid grid-cols-[10rem_1fr_3rem] items-center gap-3 text-sm">
-                      <span className="truncate">{p.title ?? `Seite ${i + 1}`}</span>
+                      <span className="truncate">{p.title ?? uiText("Seite {0}", i + 1)}</span>
                       <span className="h-2 overflow-hidden rounded-full bg-desk" aria-hidden="true">
                         <span className="block h-full rounded-full bg-warn" style={{ width: `${pct}%` }} />
                       </span>
@@ -337,11 +338,11 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
             </section>
           )}
 
-          <div role="tablist" aria-label="Ansicht" className="flex gap-1 border-b border-line print:hidden">
+          <div role="tablist" aria-label={uiText("Ansicht")} className="flex gap-1 border-b border-line print:hidden">
             {(
               [
-                ["auswertung", "Auswertung"],
-                ["antworten", `Einzelantworten (${total})`],
+                ["auswertung", uiText("Auswertung")],
+                ["antworten", uiText("Einzelantworten ({0})", total)],
               ] as const
             )
               .filter(([v]) => v === "auswertung" || atLeast(form.access, "responses"))
@@ -364,22 +365,22 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
             <section className="overflow-hidden rounded-[var(--radius-card)] bg-paper shadow-[var(--shadow-paper)]">
               <div className="flex items-center justify-between gap-3 border-b border-line p-3">
                 <div className="flex flex-wrap gap-2">
-                  <input className="input max-w-xs" type="search" placeholder="Antworten durchsuchen" aria-label="Antworten durchsuchen" value={query} onChange={(e) => setQuery(e.target.value)} />
+                  <input className="input max-w-xs" type="search" placeholder={uiText("Antworten durchsuchen")} aria-label={uiText("Antworten durchsuchen")} value={query} onChange={(e) => setQuery(e.target.value)} />
                   {versions.length > 1 && (
-                    <select className="input w-auto" aria-label="Nach Formularversion filtern" value={versionFilter} onChange={(e) => setVersionFilter(e.target.value)}>
-                      <option value="">Alle Versionen</option>
+                    <select className="input w-auto" aria-label={uiText("Nach Formularversion filtern")} value={versionFilter} onChange={(e) => setVersionFilter(e.target.value)}>
+                      <option value="">{uiText("Alle Versionen")}</option>
                       {versions.map((v) => (
                         <option key={v.id} value={v.id}>
-                          Version {v.version}
-                          {v.current ? " (aktuell)" : ""} · {v.submissions}
+                          {uiText("Version")} {v.version}
+                          {v.current ? (" " + uiText("(aktuell)")) : ""} · {v.submissions}
                         </option>
                       ))}
                     </select>
                   )}
                   {showProcess && (
-                    <select className="input w-auto" aria-label="Nach Bearbeitungsstatus filtern" value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
-                      <option value="">Alle Status</option>
-                      <option value="none">ohne Status</option>
+                    <select className="input w-auto" aria-label={uiText("Nach Bearbeitungsstatus filtern")} value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+                      <option value="">{uiText("Alle Status")}</option>
+                      <option value="none">{uiText("ohne Status")}</option>
                       {process!.states.map((st) => (
                         <option key={st.id} value={st.id}>
                           {st.label}
@@ -388,10 +389,10 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                     </select>
                   )}
                   {showAssignee && (
-                    <select className="input w-auto" aria-label="Nach Zuständigkeit filtern" value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
-                      <option value="">Alle Zuständigen</option>
-                      <option value="me">Mir zugewiesen</option>
-                      <option value="none">Niemandem zugewiesen</option>
+                    <select className="input w-auto" aria-label={uiText("Nach Zuständigkeit filtern")} value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
+                      <option value="">{uiText("Alle Zuständigen")}</option>
+                      <option value="me">{uiText("Mir zugewiesen")}</option>
+                      <option value="none">{uiText("Niemandem zugewiesen")}</option>
                       {members.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.name || m.email}
@@ -400,32 +401,32 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                     </select>
                   )}
                   {showPayment && (
-                    <select className="input w-auto" aria-label="Nach Zahlung filtern" value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}>
-                      <option value="">Alle Zahlungen</option>
-                      <option value="unpaid">noch nicht bezahlt</option>
-                      <option value="paid">bezahlt</option>
-                      <option value="pending">wird bestätigt</option>
-                      <option value="refunded">erstattet</option>
+                    <select className="input w-auto" aria-label={uiText("Nach Zahlung filtern")} value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}>
+                      <option value="">{uiText("Alle Zahlungen")}</option>
+                      <option value="unpaid">{uiText("noch nicht bezahlt")}</option>
+                      <option value="paid">{uiText("bezahlt")}</option>
+                      <option value="pending">{uiText("wird bestätigt")}</option>
+                      <option value="refunded">{uiText("erstattet")}</option>
                     </select>
                   )}
                   {showApproval && (
-                    <select className="input w-auto" aria-label="Nach Freigabe filtern" value={approvalFilter} onChange={(e) => setApprovalFilter(e.target.value)}>
-                      <option value="">Alle Freigaben</option>
-                      <option value="pending">wartet auf Freigabe</option>
-                      <option value="query">Rückfrage offen</option>
-                      <option value="approved">freigegeben</option>
-                      <option value="rejected">abgelehnt</option>
-                      <option value="withdrawn">zurückgezogen</option>
+                    <select className="input w-auto" aria-label={uiText("Nach Freigabe filtern")} value={approvalFilter} onChange={(e) => setApprovalFilter(e.target.value)}>
+                      <option value="">{uiText("Alle Freigaben")}</option>
+                      <option value="pending">{uiText("wartet auf Freigabe")}</option>
+                      <option value="query">{uiText("Rückfrage offen")}</option>
+                      <option value="approved">{uiText("freigegeben")}</option>
+                      <option value="rejected">{uiText("abgelehnt")}</option>
+                      <option value="withdrawn">{uiText("zurückgezogen")}</option>
                     </select>
                   )}
-                  <select className="input w-auto" aria-label="Sortierung" value={sort} onChange={(e) => setSort(e.target.value === "asc" ? "asc" : "desc")}>
-                    <option value="desc">Neueste zuerst</option>
-                    <option value="asc">Älteste zuerst</option>
+                  <select className="input w-auto" aria-label={uiText("Sortierung")} value={sort} onChange={(e) => setSort(e.target.value === "asc" ? "asc" : "desc")}>
+                    <option value="desc">{uiText("Neueste zuerst")}</option>
+                    <option value="asc">{uiText("Älteste zuerst")}</option>
                   </select>
                   {columns.length > 0 && <ColumnPicker columns={columns} shown={tableColumns.map((c) => c.id)} onChange={setChosen} />}
                   {allTags.length > 0 && (
-                    <select className="input w-auto" aria-label="Nach Schlagwort filtern" value={tag} onChange={(e) => setTag(e.target.value)}>
-                      <option value="">Alle Schlagwörter</option>
+                    <select className="input w-auto" aria-label={uiText("Nach Schlagwort filtern")} value={tag} onChange={(e) => setTag(e.target.value)}>
+                      <option value="">{uiText("Alle Schlagwörter")}</option>
                       {allTags.map((t) => (
                         <option key={t.tag} value={t.tag}>
                           {t.tag} ({t.n})
@@ -436,19 +437,19 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="text-sm text-mute tabular-nums">
-                    {filtered.length} von {total}
-                    {debounced ? " Treffern" : ""}
+                    {filtered.length} {uiText("von")} {total}
+                    {debounced ? (" " + uiText("Treffern")) : ""}
                   </span>
-                  <button className="icon-btn" onClick={toggleDense} aria-pressed={dense} aria-label="Kompakte Zeilen" title={dense ? "Normale Zeilen" : "Kompakte Zeilen"}>
+                  <button className="icon-btn" onClick={toggleDense} aria-pressed={dense} aria-label={uiText("Kompakte Zeilen")} title={dense ? uiText("Normale Zeilen") : uiText("Kompakte Zeilen")}>
                     {dense ? <Rows3 size={16} /> : <Rows4 size={16} />}
                   </button>
                   {atLeast(form.access, "manage") && (
-                    <button className="icon-btn" onClick={() => setApprovalOpen((o) => !o)} aria-expanded={approvalOpen} aria-label="Freigabeprozess einrichten" title="Freigabeprozess einrichten">
+                    <button className="icon-btn" onClick={() => setApprovalOpen((o) => !o)} aria-expanded={approvalOpen} aria-label={uiText("Freigabeprozess einrichten")} title={uiText("Freigabeprozess einrichten")}>
                       <Stamp size={16} />
                     </button>
                   )}
                   {atLeast(form.access, "manage") && (
-                    <button className="icon-btn" onClick={() => setProcessOpen((o) => !o)} aria-expanded={processOpen} aria-label="Bearbeitungsstatus einrichten" title="Bearbeitungsstatus einrichten">
+                    <button className="icon-btn" onClick={() => setProcessOpen((o) => !o)} aria-expanded={processOpen} aria-label={uiText("Bearbeitungsstatus einrichten")} title={uiText("Bearbeitungsstatus einrichten")}>
                       <Settings2 size={16} />
                     </button>
                   )}
@@ -506,7 +507,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                   documents={documents}
                   onDocument={async (tid) => {
                     const blob = await api.documentBatch(formId, tid, [...selected]);
-                    saveBlob(blob, `${documents.find((d) => d.id === tid)?.name ?? "Dokumente"}.pdf`);
+                    saveBlob(blob, `${documents.find((d) => d.id === tid)?.name ?? uiText("Dokumente")}.pdf`);
                   }}
                   onClear={() => setSelected(new Set())}
                   onAction={async (action, value) => {
@@ -522,26 +523,26 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                 <div className={`flex flex-wrap items-center gap-3 border-b border-line px-3 py-2 text-sm ${showTests ? "bg-warn-tint" : ""}`}>
                   {showTests ? (
                     <>
-                      <span className="font-semibold text-warn">Testantworten aus der Vorschau – zählen nirgends mit</span>
+                      <span className="font-semibold text-warn">{uiText("Testantworten aus der Vorschau – zählen nirgends mit")}</span>
                       <button
                         className="btn-outline h-8 text-danger"
                         disabled={testCount === 0}
                         onClick={async () => {
-                          if (!window.confirm(`Alle ${testCount} Testantworten löschen?`)) return;
+                          if (!window.confirm(uiText("Alle {0} Testantworten löschen?", testCount))) return;
                           await api.deleteTestSubmissions(formId);
                           setTestCount(0);
                           setShowTests(false);
                         }}
                       >
-                        Alle löschen
+                        {uiText("Alle löschen")}
                       </button>
                       <button className="btn-ghost h-8" onClick={() => setShowTests(false)}>
-                        Zurück zu echten Antworten
+                        {uiText("Zurück zu echten Antworten")}
                       </button>
                     </>
                   ) : (
                     <button className="text-mute underline" onClick={() => setShowTests(true)}>
-                      {testCount === 1 ? "1 Testantwort" : `${testCount} Testantworten`} anzeigen
+                      {testCount === 1 ? uiText("1 Testantwort") : uiText("{0} Testantworten", testCount)} {uiText("anzeigen")}
                     </button>
                   )}
                 </div>
@@ -553,10 +554,10 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
               )}
               {subs.length === 0 && !listError ? (
                 <p className="p-10 text-center text-mute">
-                  Noch keine Antworten.{" "}
+                  {uiText("Noch keine Antworten.")}{" "}
                   {form.status === "live" && (
                     <a className="text-fobu underline" href={`/f/${form.slug}`} target="_blank" rel="noreferrer">
-                      Formular öffnen
+                      {uiText("Formular öffnen")}
                     </a>
                   )}
                 </p>
@@ -569,36 +570,36 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                           <span className="flex items-center gap-2">
                             <input
                               type="checkbox"
-                              aria-label="Alle geladenen Antworten auswählen"
+                              aria-label={uiText("Alle geladenen Antworten auswählen")}
                               checked={allSelected}
                               onChange={(e) => setSelected(e.target.checked ? new Set(subs.map((x) => x.id)) : new Set())}
                             />
-                            Eingereicht
+                            {uiText("Eingereicht")}
                           </span>
                         </th>
                         {showProcess && (
                           <th scope="col" className="px-3 py-2 font-semibold">
-                            Bearbeitung
+                            {uiText("Bearbeitung")}
                           </th>
                         )}
                         {showAssignee && (
                           <th scope="col" className="px-3 py-2 font-semibold">
-                            Zuständig
+                            {uiText("Zuständig")}
                           </th>
                         )}
                         {showPayment && (
                           <th scope="col" className="px-3 py-2 font-semibold">
-                            Zahlung
+                            {uiText("Zahlung")}
                           </th>
                         )}
                         {showApproval && (
                           <th scope="col" className="px-3 py-2 font-semibold">
-                            Freigabe
+                            {uiText("Freigabe")}
                           </th>
                         )}
                         {hasStatus && (
                           <th scope="col" className="px-3 py-2 font-semibold">
-                            Status
+                            {uiText("Status")}
                           </th>
                         )}
                         {tableColumns.map((c) => (
@@ -606,11 +607,11 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                             key={c.id}
                             scope="col"
                             className="max-w-56 truncate px-3 py-2 font-semibold"
-                            title={c.previousLabels.length ? `Früher: ${c.previousLabels.map(plain).join(" · ")}` : undefined}
+                            title={c.previousLabels.length ? uiText("Früher: {0}", c.previousLabels.map(plain).join(" · ")) : undefined}
                           >
                             {plain(c.label)}
-                            {!c.current && <span className="ml-1 font-normal text-mute">(entfernt)</span>}
-                            {c.current && c.previousLabels.length > 0 && <span className="ml-1 font-normal text-mute">(geändert)</span>}
+                            {!c.current && <span className="ml-1 font-normal text-mute">{uiText("(entfernt)")}</span>}
+                            {c.current && c.previousLabels.length > 0 && <span className="ml-1 font-normal text-mute">{uiText("(geändert)")}</span>}
                           </th>
                         ))}
                       </tr>
@@ -623,7 +624,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                               <input
                                 type="checkbox"
                                 className="mt-0.5"
-                                aria-label={`Antwort vom ${fmt.format(new Date(s.createdAt))} auswählen`}
+                                aria-label={uiText("Antwort vom {0} auswählen", fmt.format(new Date(s.createdAt)))}
                                 checked={selected.has(s.id)}
                                 onClick={(e) => e.stopPropagation()}
                                 onChange={(e) =>
@@ -636,7 +637,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                                 }
                               />
                               <span>
-                                <button className="text-left font-semibold text-fobu underline-offset-2 hover:underline" aria-label={`Antwort vom ${fmt.format(new Date(s.createdAt))} öffnen`} onClick={() => setOpen(s)}>
+                                <button className="text-left font-semibold text-fobu underline-offset-2 hover:underline" aria-label={uiText("Antwort vom {0} öffnen", fmt.format(new Date(s.createdAt)))} onClick={() => setOpen(s)}>
                                   {fmt.format(new Date(s.createdAt))}
                                 </button>
                                 {(s.tags?.length ?? 0) > 0 && (
@@ -682,7 +683,7 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
                   {subs.length < total && (
                     <div className="border-t border-line p-3 text-center">
                       <button className="btn-outline" disabled={loadingMore} onClick={() => void loadMore()}>
-                        {loadingMore ? "Lädt …" : `Weitere ${Math.min(100, total - subs.length)} laden`}
+                        {loadingMore ? uiText("Lädt …") : uiText("Weitere {0} laden", Math.min(100, total - subs.length))}
                       </button>
                     </div>
                   )}
@@ -708,18 +709,18 @@ const appr = await api.submissionApproval(formId, sid).catch(() => null);
           onNext={openIdx >= 0 && openIdx < filtered.length - 1 ? () => setOpen(filtered[openIdx + 1]!) : undefined}
           position={openIdx >= 0 ? `${openIdx + 1}/${total}` : undefined}
           onCancel={async () => {
-            if (!confirm("Anmeldung stornieren? Der Platz wird frei, die Warteliste rückt nach.")) return;
+            if (!confirm(uiText("Anmeldung stornieren? Der Platz wird frei, die Warteliste rückt nach."))) return;
             const r = await api.cancelSubmission(formId, open.id);
             setOpen(null);
             load();
             const notes = [
-              r.promoted.length ? `${r.promoted.length} Person(en) von der Warteliste nachgerückt – sie werden per E-Mail benachrichtigt.` : "",
-              r.refundDue ? "Diese Anmeldung ist bereits bezahlt. Bitte die Erstattung prüfen (Antwort öffnen › Zahlung)." : "",
+              r.promoted.length ? uiText("{0} Person(en) von der Warteliste nachgerückt – sie werden per E-Mail benachrichtigt.", r.promoted.length) : "",
+              r.refundDue ? uiText("Diese Anmeldung ist bereits bezahlt. Bitte die Erstattung prüfen (Antwort öffnen › Zahlung).") : "",
             ].filter(Boolean);
             if (notes.length) alert(notes.join("\n\n"));
           }}
           onDelete={async () => {
-            if (!confirm("Diese Antwort endgültig löschen?")) return;
+            if (!confirm(uiText("Diese Antwort endgültig löschen?"))) return;
             await api.deleteSubmission(formId, open.id);
             setOpen(null);
             load();
@@ -737,10 +738,10 @@ function ColumnPicker({ columns, shown, onChange }: { columns: VersionedColumn[]
   return (
     <>
       <button ref={btn} className="btn-outline h-10" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        Spalten ({shown.length})
+        {uiText("Spalten (")}{shown.length})
       </button>
       {open && (
-        <Floating anchor={btn.current} onClose={() => setOpen(false)} align="start" role="dialog" label="Spalten" className="max-h-80 w-72 p-2">
+        <Floating anchor={btn.current} onClose={() => setOpen(false)} align="start" role="dialog" label={uiText("Spalten")} className="max-h-80 w-72 p-2">
           {columns.map((c) => (
             <label key={c.id} className="flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-black/5">
               <input
@@ -751,7 +752,7 @@ function ColumnPicker({ columns, shown, onChange }: { columns: VersionedColumn[]
               />
               <span>
                 {plain(c.label)}
-                {!c.current && <span className="ml-1 text-mute">(nur in älteren Versionen)</span>}
+                {!c.current && <span className="ml-1 text-mute">{uiText("(nur in älteren Versionen)")}</span>}
               </span>
             </label>
           ))}

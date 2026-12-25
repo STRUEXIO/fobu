@@ -70,7 +70,7 @@ export function DraftNotice() {
         <button type="button" class="fb-linkbtn" onClick={ctl.discardDraft}>
           {t.draftDiscard}
         </button>
-        <button type="button" class="fb-iconbtn" onClick={ctl.dismissDraftNotice} aria-label="Hinweis schließen">
+        <button type="button" class="fb-iconbtn" onClick={ctl.dismissDraftNotice} aria-label={t.dismissNotice}>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
       </div>

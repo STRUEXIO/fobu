@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useState } from "react";
 import { type Appearance, getAppearance, setAppearance } from "../lib/appearance";
 import { ArrowLeft, KeyRound, Shield } from "lucide-react";
@@ -15,20 +16,20 @@ function PasswordForm() {
         e.preventDefault();
         try {
           await api.changePassword(current, next);
-          setMsg({ ok: true, text: "Passwort geändert. Andere Geräte wurden abgemeldet." });
+          setMsg({ ok: true, text: uiText("Passwort geändert. Andere Geräte wurden abgemeldet.") });
           setCurrent("");
           setNext("");
         } catch (err) {
-          setMsg({ ok: false, text: err instanceof ApiError ? err.message : "Ändern fehlgeschlagen." });
+          setMsg({ ok: false, text: err instanceof ApiError ? err.message : uiText("Ändern fehlgeschlagen.") });
         }
       }}
     >
       <label className="block">
-        <span className="label">Aktuelles Passwort</span>
+        <span className="label">{uiText("Aktuelles Passwort")}</span>
         <input className="input" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
       </label>
       <label className="block">
-        <span className="label">Neues Passwort (mind. 10 Zeichen)</span>
+        <span className="label">{uiText("Neues Passwort (mind. 10 Zeichen)")}</span>
         <input className="input" type="password" autoComplete="new-password" minLength={10} required value={next} onChange={(e) => setNext(e.target.value)} />
       </label>
       {msg && (
@@ -37,7 +38,7 @@ function PasswordForm() {
         </p>
       )}
       <button className="btn-outline">
-        <KeyRound size={15} /> Passwort ändern
+        <KeyRound size={15} /> {uiText("Passwort ändern")}
       </button>
     </form>
   );
@@ -48,23 +49,23 @@ export function AccountPage({ me }: { me: Me }) {
   return (
     <div className="min-h-full">
       <header className="flex h-14 items-center gap-3 border-b border-line bg-paper px-3">
-        <Link to="/" className="icon-btn" aria-label="Zur Formularübersicht">
+        <Link to="/" className="icon-btn" aria-label={uiText("Zur Formularübersicht")}>
           <ArrowLeft size={18} />
         </Link>
-        <h1 className="font-bold">Mein Konto</h1>
+        <h1 className="font-bold">{uiText("Mein Konto")}</h1>
       </header>
       <main className="mx-auto max-w-lg space-y-4 px-5 py-6">
         <section className="rounded-[var(--radius-card)] bg-paper p-5 shadow-[var(--shadow-paper)]">
           <p className="font-semibold">{me.name || me.email}</p>
           <p className="mb-4 text-sm text-mute">
-            {me.email} · {me.role === "admin" ? "Administrator" : "Mitglied"}
+            {me.email} · {me.role === "admin" ? uiText("Administrator") : uiText("Mitglied")}
           </p>
-          {me.hasPassword === false ? <p className="text-sm text-mute">Du meldest dich über den Anmeldedienst deiner Organisation an. Passwort und Mehr-Faktor-Anmeldung verwaltest du dort.</p> : <PasswordForm />}
+          {me.hasPassword === false ? <p className="text-sm text-mute">{uiText("Du meldest dich über den Anmeldedienst deiner Organisation an. Passwort und Mehr-Faktor-Anmeldung verwaltest du dort.")}</p> : <PasswordForm />}
         </section>
         <AppearanceForm />
         {me.role === "admin" && (
           <Link to="/admin/benutzer" className="btn-outline">
-            <Shield size={15} /> Zur Administration
+            <Shield size={15} /> {uiText("Zur Administration")}
           </Link>
         )}
       </main>
@@ -96,12 +97,12 @@ function AppearanceForm() {
   return (
     <section className="space-y-4 rounded-[var(--radius-card)] bg-paper p-5 shadow-[var(--shadow-paper)]" aria-labelledby="look-h">
       <h2 id="look-h" className="font-semibold">
-        Darstellung
+        {uiText("Darstellung")}
       </h2>
-      <Choice k="style" label="Stil" value={a.style} onChange={set} options={[["classic", "Klassisch", "Ruhig und sachlich"], ["modern", "Modern", "Weicher, runder, mit Glas-Effekten"]]} />
-      <Choice k="scheme" label="Farbschema" value={a.scheme} onChange={set} options={[["light", "Hell", "Immer hell"], ["dark", "Dunkel", "Schont die Augen abends"], ["system", "Automatisch", "Wie dein Gerät"]]} />
-      <Choice k="motion" label="Bewegung" value={a.motion} onChange={set} options={[["none", "Aus", "Keine Animationen"], ["subtle", "Dezent", "Sanfte Übergänge"], ["lively", "Lebendig", "Mehr Dynamik beim Klicken und Laden"]]} />
-      <p className="text-xs text-mute">Gilt auf diesem Gerät. Ist „Bewegung reduzieren“ im Betriebssystem aktiv, bleiben Animationen aus. Formulare haben ihr eigenes Design.</p>
+      <Choice k="style" label={uiText("Stil")} value={a.style} onChange={set} options={[["classic", uiText("Klassisch"), uiText("Ruhig und sachlich")], ["modern", uiText("Modern"), uiText("Weicher, runder, mit Glas-Effekten")]]} />
+      <Choice k="scheme" label={uiText("Farbschema")} value={a.scheme} onChange={set} options={[["light", uiText("Hell"), uiText("Immer hell")], ["dark", uiText("Dunkel"), uiText("Schont die Augen abends")], ["system", uiText("Automatisch"), uiText("Wie dein Gerät")]]} />
+      <Choice k="motion" label={uiText("Bewegung")} value={a.motion} onChange={set} options={[["none", uiText("Aus"), uiText("Keine Animationen")], ["subtle", uiText("Dezent"), uiText("Sanfte Übergänge")], ["lively", uiText("Lebendig"), uiText("Mehr Dynamik beim Klicken und Laden")]]} />
+      <p className="text-xs text-mute">{uiText("Gilt auf diesem Gerät. Ist „Bewegung reduzieren“ im Betriebssystem aktiv, bleiben Animationen aus. Formulare haben ihr eigenes Design.")}</p>
     </section>
   );
 }

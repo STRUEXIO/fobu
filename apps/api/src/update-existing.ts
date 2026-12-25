@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { and, eq, sql } from "drizzle-orm";
 import type { FormDefinition } from "@fobu/schema";
 import { indexForm, validateSubmission } from "@fobu/engine";
@@ -41,7 +42,7 @@ async function existingFor(db: Db, formId: string, def: FormDefinition, config: 
 /** Bisherige Angaben zur bestätigten Adresse (zum Vorbelegen des Formulars). */
 export async function existingAnswers(db: Db, config: Config, versionId: string, input: { email?: unknown; proof?: unknown }) {
   const { form, def } = await loadVersion(db, versionId);
-  if (form.status !== "live") throw new HttpError(410, "Dieses Formular nimmt keine Antworten mehr an.");
+  if (form.status !== "live") throw new HttpError(410, uiText("Dieses Formular nimmt keine Antworten mehr an."));
   const hit = await existingFor(db, form.id, def, config, input.email, input.proof);
   if (!hit) return { found: false as const };
   const idx = indexForm(def);
@@ -71,10 +72,10 @@ export async function updateExisting(db: Db, config: Config, versionId: string, 
   if (!hit) return null;
 
   const result = validateSubmission(def, body);
-  if (!result.ok) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: result.errors, formErrors: result.formErrors });
+  if (!result.ok) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: result.errors, formErrors: result.formErrors });
   const data = result.data;
   const lookupErrors = await checkLookups(db, form.workspaceId, def, data.answers);
-  if (Object.keys(lookupErrors).length) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: lookupErrors, formErrors: [] });
+  if (Object.keys(lookupErrors).length) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: lookupErrors, formErrors: [] });
 
   // Änderungen gegenüber dem gespeicherten Stand – nur Fragen, die es in der Fassung der Antwort gibt.
   const oldIdx = indexForm(hit.def);

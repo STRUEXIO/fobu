@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { createHash, randomBytes } from "node:crypto";
 import type { Config } from "../config";
 import { type Adapter, type AdapterContext, AdapterError, readJson } from "./types";
@@ -55,7 +56,7 @@ export function msAuthorizeUrl(env: Config, state: string, challenge: string) {
 }
 
 async function tokenRequest(env: Config, f: typeof fetch, params: Record<string, string>) {
-  if (!msConfigured(env)) throw new AdapterError("Microsoft-Anbindung ist nicht eingerichtet (MS_CLIENT_ID, MS_CLIENT_SECRET).");
+  if (!msConfigured(env)) throw new AdapterError(uiText("Microsoft-Anbindung ist nicht eingerichtet (MS_CLIENT_ID, MS_CLIENT_SECRET)."));
   const res = await f(`${authority(env)}/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -64,8 +65,8 @@ async function tokenRequest(env: Config, f: typeof fetch, params: Record<string,
   });
   if (res.status === 400 || res.status === 401) {
     const b = (await res.json().catch(() => ({}))) as { error?: string; error_description?: string };
-    if (b.error === "invalid_grant" || b.error === "interaction_required") throw new AdapterError("Die Microsoft-Anmeldung ist abgelaufen oder wurde widerrufen – bitte im Editor neu verbinden.", 401);
-    throw new AdapterError(`Microsoft-Anmeldung: ${b.error_description?.split("\r\n")[0] ?? b.error ?? res.status}`, res.status);
+    if (b.error === "invalid_grant" || b.error === "interaction_required") throw new AdapterError(uiText("Die Microsoft-Anmeldung ist abgelaufen oder wurde widerrufen – bitte im Editor neu verbinden."), 401);
+    throw new AdapterError(uiText("Microsoft-Anmeldung: {0}", b.error_description?.split("\r\n")[0] ?? b.error ?? res.status), res.status);
   }
   return (await readJson(res, "Microsoft-Anmeldung")) as { access_token: string; refresh_token?: string; expires_in: number };
 }
@@ -73,7 +74,7 @@ async function tokenRequest(env: Config, f: typeof fetch, params: Record<string,
 /** Rückkehr von der Microsoft-Anmeldung: Code einlösen, Konto ermitteln. */
 export async function msExchangeCode(env: Config, f: typeof fetch, code: string, verifier: string): Promise<MsCredentials> {
   const t = await tokenRequest(env, f, { grant_type: "authorization_code", code, redirect_uri: msRedirectUri(env), code_verifier: verifier });
-  if (!t.refresh_token) throw new AdapterError("Microsoft hat kein Refresh-Token geliefert (Berechtigung offline_access fehlt).");
+  if (!t.refresh_token) throw new AdapterError(uiText("Microsoft hat kein Refresh-Token geliefert (Berechtigung offline_access fehlt)."));
   const me = (await readJson(await f(`${GRAPH}/me?$select=displayName,mail,userPrincipalName`, { headers: { authorization: `Bearer ${t.access_token}` }, signal: AbortSignal.timeout(15_000) }), "Microsoft-Konto")) as {
     displayName?: string;
     mail?: string;
@@ -88,7 +89,7 @@ const key = (refresh: string) => createHash("sha256").update(refresh).digest("he
 
 async function accessToken(ctx: AdapterContext): Promise<string> {
   const creds = parseCredentials(ctx.secret);
-  if (!creds) throw new AdapterError("Noch nicht mit Microsoft verbunden – im Editor „Mit Microsoft anmelden“.");
+  if (!creds) throw new AdapterError(uiText("Noch nicht mit Microsoft verbunden – im Editor „Mit Microsoft anmelden“."));
   const hit = tokenCache.get(key(creds.refreshToken));
   if (hit && hit.until > Date.now() + 60_000) return hit.token;
   const t = await tokenRequest(ctx.env, ctx.fetch, { grant_type: "refresh_token", refresh_token: creds.refreshToken });
@@ -111,7 +112,7 @@ function scopesOf(token: string): string[] {
 
 function tableUrl(ctx: AdapterContext) {
   const { driveId, itemId, table } = ctx.config;
-  if (!driveId?.trim() || !itemId?.trim() || !table?.trim()) throw new AdapterError("Datei und Tabelle angeben (Link zur Datei einfügen und Tabelle wählen).");
+  if (!driveId?.trim() || !itemId?.trim() || !table?.trim()) throw new AdapterError(uiText("Datei und Tabelle angeben (Link zur Datei einfügen und Tabelle wählen)."));
   return `${GRAPH}/drives/${encodeURIComponent(driveId.trim())}/items/${encodeURIComponent(itemId.trim())}/workbook/tables/${encodeURIComponent(table.trim())}`;
 }
 
@@ -142,15 +143,15 @@ export const excel: Adapter = {
   table: true,
   available(env) {
     return msConfigured(env)
-      ? { ok: true, hint: "Mit dem Microsoft-Konto anmelden, das die Datei bearbeiten darf. Die Excel-Datei braucht eine formatierte Tabelle (Einfügen › Tabelle) mit Spaltenüberschriften, darunter „Antwort-ID“." }
-      : { ok: false, hint: "Der Betreiber muss eine Microsoft-App-Registrierung hinterlegen (MS_CLIENT_ID, MS_CLIENT_SECRET, optional MS_TENANT_ID)." };
+      ? { ok: true, hint: uiText("Mit dem Microsoft-Konto anmelden, das die Datei bearbeiten darf. Die Excel-Datei braucht eine formatierte Tabelle (Einfügen › Tabelle) mit Spaltenüberschriften, darunter „Antwort-ID“.") }
+      : { ok: false, hint: uiText("Der Betreiber muss eine Microsoft-App-Registrierung hinterlegen (MS_CLIENT_ID, MS_CLIENT_SECRET, optional MS_TENANT_ID).") };
   },
   async check(ctx) {
     const token = await accessToken(ctx);
     const account = parseCredentials(ctx.secret)?.account;
     const scopes = scopesOf(token);
     // Die Prüfung schreibt nichts, stellt aber sicher, dass das Token schreiben darf.
-    if (scopes.length && !scopes.some((s) => /^Files\.ReadWrite/.test(s))) throw new AdapterError(`Dem Konto ${account ?? ""} fehlt die Berechtigung Files.ReadWrite – bitte neu verbinden und zustimmen.`);
+    if (scopes.length && !scopes.some((s) => /^Files\.ReadWrite/.test(s))) throw new AdapterError(uiText("Dem Konto {0} fehlt die Berechtigung Files.ReadWrite – bitte neu verbinden und zustimmen.", account ?? ""));
     const names = await columns(ctx, token);
     const missing = ctx.config.mapping.map((m) => m.target).filter((t) => !names.includes(t));
     return {
@@ -169,7 +170,7 @@ export const excel: Adapter = {
     const note = missing.length ? `Nicht übertragen (Spalte fehlt): ${missing.join(", ")}` : null;
     const json = { authorization: `Bearer ${token}`, "content-type": "application/json" };
     if (rowKey) {
-      if (!names.includes(rowKey.column)) throw new AdapterError(`Die Excel-Tabelle braucht eine Spalte „${rowKey.column}“ – daran erkennt Fobu bereits übertragene Antworten (keine doppelten Zeilen).`);
+      if (!names.includes(rowKey.column)) throw new AdapterError(uiText("Die Excel-Tabelle braucht eine Spalte „{0}“ – daran erkennt Fobu bereits übertragene Antworten (keine doppelten Zeilen).", rowKey.column));
       // Spalte mit Antwort-IDs: erster Wert ist die Überschrift.
       const col = (await get(ctx, token, `${tableUrl(ctx)}/columns/${encodeURIComponent(rowKey.column)}?$select=values`, "Antwort-IDs lesen")) as { values: unknown[][] };
       const at = col.values.findIndex((r, i) => i > 0 && String(r[0]) === rowKey.id);

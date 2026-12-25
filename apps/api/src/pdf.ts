@@ -1,3 +1,4 @@
+import { uiText, uiRegion, withLanguage } from "./uiLanguage";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -13,7 +14,7 @@ import type { SubmissionView } from "./emails";
 const fontkit = {
   create(bytes: Uint8Array) {
     const font = create(bytes);
-    if (!("createSubset" in font)) throw new Error("Expected a single TrueType font");
+    if (!("createSubset" in font)) throw new Error(uiText("Expected a single TrueType font"));
     const subset = font.createSubset.bind(font);
     return Object.assign(font, {
       createSubset() {
@@ -52,7 +53,7 @@ async function fontBytes() {
         /* nächster Ort */
       }
     }
-    throw new Error("Schriftdateien für PDF fehlen (DejaVuSans.ttf).");
+    throw new Error(uiText("Schriftdateien für PDF fehlen (DejaVuSans.ttf)."));
   })();
   return fontCache;
 }
@@ -222,10 +223,14 @@ export interface PdfOptions {
   generatedAt?: Date;
 }
 
-const STATUS: Record<string, string> = { confirmed: "bestätigt", waitlist: "Warteliste", cancelled: "storniert" };
+const STATUS: Record<string, string> = { get confirmed() { return uiText("bestätigt"); }, get waitlist() { return uiText("Warteliste"); }, get cancelled() { return uiText("storniert"); } };
 const plain = (s: string) => s.replace(/\*\*|\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
 
 export async function submissionPdf(opts: PdfOptions): Promise<Uint8Array> {
+  return withLanguage(opts.lang ?? uiRegion(), () => renderSubmissionPdf(opts));
+}
+
+async function renderSubmissionPdf(opts: PdfOptions): Promise<Uint8Array> {
   const def = localize(opts.def, opts.lang);
   const idx = indexForm(def);
   const { sub } = opts;
@@ -236,7 +241,7 @@ export async function submissionPdf(opts: PdfOptions): Promise<Uint8Array> {
   const bold = await doc.embedFont(fonts.bold, { subset: true });
   const accent = hexColor(def.theme.colors.primary);
   const w = new Writer(doc, regular, bold, accent);
-  const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const fmt = new Intl.DateTimeFormat(uiRegion(), { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Berlin" });
   const ctx = { answers: sub.answers, other: sub.other, vars: sub.variables, hidden: sub.hidden };
   const title = opts.template?.title ? renderTemplate(opts.template.title, idx, ctx) : def.title;
 
@@ -248,7 +253,7 @@ export async function submissionPdf(opts: PdfOptions): Promise<Uint8Array> {
   // Kopf
   w.page.drawRectangle({ x: 0, y: A4.h - 8, width: A4.w, height: 8, color: accent });
   w.text([{ text: plain(title), bold: true }], { size: 18, gap: 2 });
-  w.text([{ text: `${opts.template?.title ? `${plain(def.title)} · ` : ""}Eingereicht am ${fmt.format(sub.createdAt)}${sub.status !== "confirmed" ? ` · ${STATUS[sub.status] ?? sub.status}` : ""}`, bold: false }], { size: 9.5, color: GREY });
+  w.text([{ text: uiText("{0}Eingereicht am {1}{2}", opts.template?.title ? `${plain(def.title)} · ` : "", fmt.format(sub.createdAt), sub.status !== "confirmed" ? ` · ${STATUS[sub.status] ?? sub.status}` : ""), bold: false }], { size: 9.5, color: GREY });
   w.rule(10);
 
   // Vorlage
@@ -267,7 +272,7 @@ export async function submissionPdf(opts: PdfOptions): Promise<Uint8Array> {
   // Fußzeile auf jeder Seite
   const total = w.pages.length;
   w.pages.forEach((pg, i) => {
-    const foot = `${plain(def.title).slice(0, 80)} · Antwort ${sub.id} · Seite ${i + 1} von ${total}`;
+    const foot = uiText("{0} · Antwort {1} · Seite {2} von {3}", plain(def.title).slice(0, 80), sub.id, i + 1, total);
     pg.drawText(w.safe(foot, regular), { x: M.x, y: 30, size: 8, font: regular, color: GREY });
   });
   return doc.save();
@@ -302,9 +307,9 @@ async function writeAnswers(w: Writer, def: FormDefinition, sub: SubmissionView,
         const ref = (v as FileRef[])[0]!;
         const bytes = opts.loadFile ? await opts.loadFile(ref).catch(() => null) : null;
         if (bytes && ref.mimeType === "image/png") w.image(await doc.embedPng(bytes));
-        else w.text([{ text: "Unterschrift liegt vor", bold: false }]);
+        else w.text([{ text: uiText("Unterschrift liegt vor"), bold: false }]);
       } else if (f.type === "file_upload" && Array.isArray(v)) {
-        for (const ref of v as FileRef[]) w.text([{ text: `Datei: ${ref.name} (${Math.max(1, Math.round(ref.size / 1024))} KB)`, bold: false }], { indent: 4 });
+        for (const ref of v as FileRef[]) w.text([{ text: uiText("Datei: {0} ({1} KB)", ref.name, Math.max(1, Math.round(ref.size / 1024))), bold: false }], { indent: 4 });
       } else {
         w.text([{ text: formatAnswer(f, v, sub.other[f.id]) || "–", bold: false }]);
       }
@@ -341,17 +346,21 @@ export interface DocumentOptions {
   generatedAt?: Date;
 }
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "Europe/Berlin" });
+const dateFmt = () => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "long", timeZone: "Europe/Berlin" });
 
 /** Platzhalter des Dokuments: {{doc:number}}, {{doc:date}}, {{doc:amount}}, {{doc:reference}} – vor den Formular-Platzhaltern. */
 export function documentText(text: string, values: { number?: string | null; date: Date; amount?: string; reference?: string | null }) {
   return text.replace(/\{\{\s*doc\s*:\s*(number|date|amount|reference)\s*\}\}/g, (_all, k: string) =>
-    k === "number" ? (values.number ?? "") : k === "date" ? dateFmt.format(values.date) : k === "amount" ? (values.amount ?? "") : (values.reference ?? ""),
+    k === "number" ? (values.number ?? "") : k === "date" ? dateFmt().format(values.date) : k === "amount" ? (values.amount ?? "") : (values.reference ?? ""),
   );
 }
 
 /** Gestaltetes Dokument (A4): Briefkopf mit Logo und Absender, Empfänger, Nummer/Datum, Text, Positionen, Unterschriftszeile, Fußzeile. */
 export async function documentPdf(opts: DocumentOptions): Promise<Uint8Array> {
+  return withLanguage(opts.lang ?? uiRegion(), () => renderDocumentPdf(opts));
+}
+
+async function renderDocumentPdf(opts: DocumentOptions): Promise<Uint8Array> {
   const def = localize(opts.def, opts.lang);
   const idx = indexForm(def);
   const { sub, template: t } = opts;
@@ -368,7 +377,7 @@ export async function documentPdf(opts: DocumentOptions): Promise<Uint8Array> {
   const ctx = { answers: sub.answers, other: sub.other, vars: sub.variables, hidden: sub.hidden };
   const fill = (text: string) => renderTemplate(documentText(text, { number: opts.number ?? null, date: now, amount, reference: pay?.reference ?? null }), idx, ctx);
   const certificate = t.kind === "certificate";
-  const title = plain(fill(t.title || (t.kind === "invoice" ? "Rechnung" : t.name)));
+  const title = plain(fill(t.title || (t.kind === "invoice" ? uiText("Rechnung") : t.name)));
   const footer = t.footer?.trim() ? w.safe(fill(t.footer).trim(), regular).split("\n").slice(0, 4) : [];
   w.bottom = M.bottom + footer.length * 10;
 
@@ -395,7 +404,7 @@ export async function documentPdf(opts: DocumentOptions): Promise<Uint8Array> {
   w.y = Math.min(w.y, logoBottom) - 22;
 
   // Empfänger links, Nummer und Datum rechts
-  const meta = [...(opts.number ? [`${t.kind === "invoice" ? "Rechnungsnr." : "Nr."} ${opts.number}`] : []), dateFmt.format(now)];
+  const meta = [...(opts.number ? [`${t.kind === "invoice" ? uiText("Rechnungsnr.") : uiText("Nr.")} ${opts.number}`] : []), dateFmt().format(now)];
   const metaTop = w.y;
   meta.forEach((line, i) => {
     const txt = w.safe(line, regular);
@@ -424,8 +433,8 @@ export async function documentPdf(opts: DocumentOptions): Promise<Uint8Array> {
       const amountX = (txt: string, font: PDFFont, size: number) => A4.w - M.x - font.widthOfTextAtSize(txt, size);
       w.ensure(40);
       const h = w.y;
-      w.text([{ text: "Position", bold: true }], { size: 9.5, color: GREY });
-      w.page.drawText("Betrag", { x: amountX("Betrag", bold, 9.5), y: h - 9.5, size: 9.5, font: bold, color: GREY });
+      w.text([{ text: uiText("Position"), bold: true }], { size: 9.5, color: GREY });
+      w.page.drawText(uiText("Betrag"), { x: amountX(uiText("Betrag"), bold, 9.5), y: h - 9.5, size: 9.5, font: bold, color: GREY });
       w.rule(4);
       for (const l of pay.lines) {
         w.ensure(18);
@@ -439,17 +448,17 @@ export async function documentPdf(opts: DocumentOptions): Promise<Uint8Array> {
       w.rule(4);
       w.ensure(20);
       const ys = w.y;
-      w.text([{ text: "Summe", bold: true }], { size: 11 });
+      w.text([{ text: uiText("Summe"), bold: true }], { size: 11 });
       const total = w.safe(amount, bold);
       w.page.drawText(total, { x: amountX(total, bold, 11), y: ys - 11, size: 11, font: bold, color: INK });
       w.y -= 10;
       const paid = pay.status === "paid" || pay.status === "partially_refunded" || pay.status === "refunded";
       const note = paid
-        ? `Betrag erhalten${pay.paidAt ? ` am ${dateFmt.format(pay.paidAt)}` : ""}.${pay.refundedCents ? ` Erstattet: ${formatMoney(pay.refundedCents, pay.currency)}.` : ""}`
-        : `Zahlung offen.${pay.reference ? ` Verwendungszweck: ${pay.reference}` : ""}`;
+        ? uiText("Betrag erhalten{0}.{1}", pay.paidAt ? ` am ${dateFmt().format(pay.paidAt)}` : "", pay.refundedCents ? (" " + uiText("Erstattet: {0}.", formatMoney(pay.refundedCents, pay.currency))) : "")
+        : uiText("Zahlung offen.{0}", pay.reference ? (" " + uiText("Verwendungszweck: {0}", pay.reference)) : "");
       w.text([{ text: note, bold: false }], { size: 10, color: paid ? INK : GREY, gap: 6 });
     } else {
-      w.text([{ text: "Für diese Antwort sind keine Positionen angefallen.", bold: false }], { size: 10, color: GREY, gap: 6 });
+      w.text([{ text: uiText("Für diese Antwort sind keine Positionen angefallen."), bold: false }], { size: 10, color: GREY, gap: 6 });
     }
   }
 
@@ -480,7 +489,7 @@ export async function documentPdf(opts: DocumentOptions): Promise<Uint8Array> {
       pg.drawText(line, { x: Math.max(M.x, (A4.w - tw) / 2), y: 30 + (footer.length - 1 - j) * 10, size: 7.5, font: regular, color: GREY });
     });
     if (total > 1) {
-      const pn = `Seite ${i + 1} von ${total}`;
+      const pn = uiText("Seite {0} von {1}", i + 1, total);
       pg.drawText(pn, { x: A4.w - M.x - regular.widthOfTextAtSize(pn, 7.5), y: 18, size: 7.5, font: regular, color: GREY });
     }
   });

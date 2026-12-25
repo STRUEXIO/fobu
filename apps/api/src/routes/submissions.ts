@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { pdfFileName } from "../pdf";
 import { workbenchFilter } from "../workbench";
@@ -38,7 +39,7 @@ export function registerSubmissionRoutes(
       // Für Automationen: ?since=<ISO-Zeit> liefert nur Neueres, aufsteigend sortiert (zum Abholen in Schleifen).
       const sinceRaw = c.req.query("since");
       const since = sinceRaw ? new Date(sinceRaw) : null;
-      if (since && Number.isNaN(since.getTime())) throw new HttpError(400, "since muss eine ISO-Zeit sein, z. B. 2026-10-01T00:00:00Z");
+      if (since && Number.isNaN(since.getTime())) throw new HttpError(400, uiText("since muss eine ISO-Zeit sein, z. B. 2026-10-01T00:00:00Z"));
       const versionId = c.req.query("versionId");
       // ?test=1: nur Testantworten aus der Vorschau; sonst nur echte.
       const onlyTest = c.req.query("test") === "1";
@@ -164,7 +165,7 @@ export function registerSubmissionRoutes(
     admin.get("/forms/:id/submissions/:sid", async (c) => {
       const form = await formFor(c, "responses");
       const [sub] = await db.select().from(schema.submissions).where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)));
-      if (!sub) throw new HttpError(404, "Antwort nicht gefunden");
+      if (!sub) throw new HttpError(404, uiText("Antwort nicht gefunden"));
       const [version] = await db.select({ definition: schema.formVersions.definition }).from(schema.formVersions).where(eq(schema.formVersions.id, sub.versionId));
       const def = normalizeStored(version!.definition);
       const { manageTokenHash, ...rest } = sub;
@@ -181,7 +182,7 @@ export function registerSubmissionRoutes(
     admin.get("/forms/:id/submissions/:sid/pdf", async (c) => {
       const form = await formFor(c, "responses");
       const [sub] = await db.select().from(schema.submissions).where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)));
-      if (!sub) throw new HttpError(404, "Antwort nicht gefunden");
+      if (!sub) throw new HttpError(404, uiText("Antwort nicht gefunden"));
       const [version] = await db.select({ definition: schema.formVersions.definition }).from(schema.formVersions).where(eq(schema.formVersions.id, sub.versionId));
       const def = normalizeStored(version!.definition);
       const pdf = Automations.parse(form.automations ?? {}).confirmation.pdf;
@@ -195,7 +196,7 @@ export function registerSubmissionRoutes(
       const user = c.get("user");
       const form = await formFor(c, "edit");
       const body = (await json(c)) as { answers?: Record<string, unknown>; revision?: unknown };
-      if (!body?.answers || typeof body.answers !== "object") throw new HttpError(400, "Änderungen fehlen");
+      if (!body?.answers || typeof body.answers !== "object") throw new HttpError(400, uiText("Änderungen fehlen"));
       await audit(c, "submission.edit", { type: "form", id: form.id, label: form.title }, undefined);
       const baseRevision = typeof body.revision === "number" ? body.revision : undefined;
       const { removedFiles, ...res } = await editSubmission(db, { formId: form.id, submissionId: c.req.param("sid"), userId: user.id, changes: body.answers, source: "team", ...(baseRevision !== undefined ? { baseRevision } : {}) });
@@ -211,7 +212,7 @@ export function registerSubmissionRoutes(
         .set({ manageTokenHash: null })
         .where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)))
         .returning({ id: schema.submissions.id });
-      if (!row) throw new HttpError(404, "Antwort nicht gefunden");
+      if (!row) throw new HttpError(404, uiText("Antwort nicht gefunden"));
       await audit(c, "submission.revoke_link", { type: "submission", id: row.id });
       return c.json({ ok: true });
     });
@@ -225,7 +226,7 @@ export function registerSubmissionRoutes(
         .set({ tags })
         .where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)))
         .returning({ id: schema.submissions.id });
-      if (!row) throw new HttpError(404, "Antwort nicht gefunden");
+      if (!row) throw new HttpError(404, uiText("Antwort nicht gefunden"));
       return c.json({ ok: true, tags });
     });
 
@@ -233,9 +234,9 @@ export function registerSubmissionRoutes(
       const user = c.get("user");
       const form = await formFor(c, "responses");
       const text = String(((await json(c)) as { text?: unknown })?.text ?? "").trim().slice(0, 5000);
-      if (!text) throw new HttpError(400, "Notiz ist leer");
+      if (!text) throw new HttpError(400, uiText("Notiz ist leer"));
       const [sub] = await db.select({ id: schema.submissions.id }).from(schema.submissions).where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)));
-      if (!sub) throw new HttpError(404, "Antwort nicht gefunden");
+      if (!sub) throw new HttpError(404, uiText("Antwort nicht gefunden"));
       await db.insert(schema.submissionNotes).values({ id: newId(), submissionId: sub.id, userId: user.id, text });
       return c.json({ ok: true, ...(await submissionDetail(db, sub.id)) }, 201);
     });
@@ -248,9 +249,9 @@ export function registerSubmissionRoutes(
         .from(schema.submissionNotes)
         .innerJoin(schema.submissions, eq(schema.submissions.id, schema.submissionNotes.submissionId))
         .where(and(eq(schema.submissionNotes.id, c.req.param("nid")), eq(schema.submissions.formId, form.id)));
-      if (!note) throw new HttpError(404, "Notiz nicht gefunden");
+      if (!note) throw new HttpError(404, uiText("Notiz nicht gefunden"));
       // Eigene Notizen löschen alle Bearbeitenden, fremde nur Inhaber*innen.
-      if (note.userId !== user.id && user.role !== "admin") throw new HttpError(403, "Nur eigene Notizen können gelöscht werden.");
+      if (note.userId !== user.id && user.role !== "admin") throw new HttpError(403, uiText("Nur eigene Notizen können gelöscht werden."));
       await db.delete(schema.submissionNotes).where(eq(schema.submissionNotes.id, note.id));
       return c.json({ ok: true });
     });
@@ -273,7 +274,7 @@ export function registerSubmissionRoutes(
       const user = c.get("user");
       const form = await formFor(c, "edit");
       const [row] = await db.select({ id: schema.submissions.id }).from(schema.submissions).where(and(eq(schema.submissions.id, c.req.param("sid")), eq(schema.submissions.formId, form.id)));
-      if (!row) throw new HttpError(404, "Antwort nicht gefunden");
+      if (!row) throw new HttpError(404, uiText("Antwort nicht gefunden"));
       return c.json({ ok: true, ...(await cancelSubmission(db, row.id, { userId: user.id })) });
     });
 

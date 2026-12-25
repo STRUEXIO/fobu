@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md) · [Project](../../README.md)
 
-Follow chapters 1–4 for your first form. For server administration start with installation, environment and recovery. The screenshots and quoted interface labels are in German.
+Follow chapters 1–4 for your first form. For server administration start with installation, environment and recovery. For a bilingual example, follow the [English workshop walkthrough](languages.md).
 
 1. [Installation and first sign-in](install.md)
 2. [Build and test a form](editor.md)

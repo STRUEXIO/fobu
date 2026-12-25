@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../uiLanguage";
 import { FormDefinition, SCHEMA_VERSION } from "@fobu/schema";
 import { lintForm } from "@fobu/engine";
 import type { AiClient } from "./client";
@@ -196,17 +197,17 @@ export function specToDefinition(spec: FormSpec): FormDefinition {
   const endingId = `e_${rid()}`;
   return FormDefinition.parse({
     schemaVersion: SCHEMA_VERSION,
-    title: (spec.title ?? "").trim().slice(0, 200) || "Neues Formular",
-    settings: { mode: spec.mode === "conversational" ? "conversational" : "classic" },
+    title: (spec.title ?? "").trim().slice(0, 200) || uiText("Neues Formular"),
+    settings: { language: uiRegion() === "en-GB" ? "en" : "de", mode: spec.mode === "conversational" ? "conversational" : "classic" },
     pages: pages.length ? pages : [{ id: `p_${rid()}`, blocks: [] }],
-    endings: [{ id: endingId, title: spec.ending?.title?.trim() || "Danke!", ...(spec.ending?.body?.trim() ? { body: spec.ending.body.trim() } : {}) }],
+    endings: [{ id: endingId, title: spec.ending?.title?.trim() || uiText("Danke!"), ...(spec.ending?.body?.trim() ? { body: spec.ending.body.trim() } : {}) }],
     defaultEndingId: endingId,
   });
 }
 
 export async function generateForm(ai: AiClient, prompt: string) {
   const spec = await ai.tool<FormSpec>({
-    system: SYSTEM,
+    system: uiRegion() === "en-GB" ? SYSTEM.replace("auf Deutsch, freundlich, in Du-Form", "auf Englisch, freundlich") : SYSTEM,
     user: `Erstelle ein Formular für folgenden Zweck:\n\n${prompt}`,
     toolName: "formular_anlegen",
     description: "Legt das Formular nach der Beschreibung an.",

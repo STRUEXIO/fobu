@@ -1,3 +1,4 @@
+import { uiText, withLanguage, uiRegion } from "./uiLanguage";
 import { and, desc, eq, inArray, sql, isNull } from "drizzle-orm";
 import { pdfFileName, readStored, submissionPdf } from "./pdf";
 import { registerIntegrationRoutes } from "./integrations/routes";
@@ -80,23 +81,24 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       .innerJoin(schema.forms, eq(schema.forms.id, schema.formVersions.formId))
       .where(eq(schema.formVersions.id, versionId))
       .limit(1);
-    if (target?.hash && !verifyAccessToken(config.SESSION_SECRET, target.formId, token)) throw new HttpError(401, "Für dieses Formular ist ein Passwort nötig.");
+    if (target?.hash && !verifyAccessToken(config.SESSION_SECRET, target.formId, token)) throw new HttpError(401, uiText("Für dieses Formular ist ein Passwort nötig."));
   }
   const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
   async function openInvitation(token: string) {
     const [inv] = await db.select().from(schema.invitations).where(eq(schema.invitations.id, sha256(token))).limit(1);
-    if (!inv || inv.acceptedAt || inv.expiresAt < new Date()) throw new HttpError(410, "Diese Einladung ist ungültig oder abgelaufen. Bitte um eine neue.");
+    if (!inv || inv.acceptedAt || inv.expiresAt < new Date()) throw new HttpError(410, uiText("Diese Einladung ist ungültig oder abgelaufen. Bitte um eine neue."));
     return inv;
   }
 
   const secure = secureHeaders({ crossOriginResourcePolicy: "same-origin" });
   // Bibliotheksdateien dürfen eingebettet und von Formularen auf anderen Domains geladen werden.
+  app.use("*", (c, next) => withLanguage(c.req.query("lang") || c.req.header("x-fobu-language") || c.req.header("accept-language"), next));
   app.use("*", (c, next) => (c.req.path.startsWith("/api/v1/public/assets/") ? next() : secure(c, next)));
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json(err.body ?? { ok: false, message: err.message }, err.status);
     console.error(err);
-    return c.json({ ok: false, message: "Interner Fehler" }, 500);
+    return c.json({ ok: false, message: uiText("Interner Fehler") }, 500);
   });
 
   app.get("/health", async (c) => {
@@ -165,7 +167,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const body = (await json(c)) as { password?: unknown };
     if (!form.accessPasswordHash) return c.json({ token: issueAccessToken(config.SESSION_SECRET, form.id) });
     if (typeof body?.password !== "string" || !(await verifyPassword(body.password, form.accessPasswordHash))) {
-      throw new HttpError(403, "Das Passwort stimmt nicht.");
+      throw new HttpError(403, uiText("Das Passwort stimmt nicht."));
     }
     return c.json({ token: issueAccessToken(config.SESSION_SECRET, form.id) });
   });
@@ -175,7 +177,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const token = c.req.param("token");
     if (isInviteToken(token)) await db.update(schema.invitees).set({ optedOut: 1 }).where(eq(schema.invitees.token, token));
     return c.html(
-      `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Abgemeldet</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;line-height:1.5"><h1 style="font-size:1.4rem">Erledigt</h1><p>Du bekommst zu diesem Formular keine Erinnerungen mehr. Dein persönlicher Link funktioniert weiterhin.</p></body></html>`,
+      `<!doctype html><html lang="${uiRegion().slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${uiText("Abgemeldet")}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;line-height:1.5"><h1 style="font-size:1.4rem">${uiText("Erledigt")}</h1><p>${uiText("Du bekommst zu diesem Formular keine Erinnerungen mehr. Dein persönlicher Link funktioniert weiterhin.")}</p></body></html>`,
     );
   });
 
@@ -184,7 +186,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
    * vorab öffnen, melden so niemanden ab. POST meldet ab (auch die Ein-Klick-Abmeldung des Mailprogramms, RFC 8058).
    */
   const page = (title: string, body: string) =>
-    `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;line-height:1.5">${body}</body></html>`;
+    `<!doctype html><html lang="${uiRegion().slice(0, 2)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;line-height:1.5">${body}</body></html>`;
   const listOfInvite = async (token: string) => {
     if (!isInviteToken(token)) return null;
     const [r] = await db
@@ -198,13 +200,13 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   };
   pub.get("/invites/:token/unsubscribe", async (c) => {
     const r = await listOfInvite(c.req.param("token"));
-    if (!r) return c.html(page("Nicht gefunden", `<h1 style="font-size:1.4rem">Link ungültig</h1><p>Dieser Abmeldelink ist nicht (mehr) gültig.</p>`), 404);
+    if (!r) return c.html(page(uiText("Nicht gefunden"), `<h1 style="font-size:1.4rem">Link ungültig</h1><p>Dieser Abmeldelink ist nicht (mehr) gültig.</p>`), 404);
     const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
-    if (r.done) return c.html(page("Abgemeldet", `<h1 style="font-size:1.4rem">Schon erledigt</h1><p>Du bekommst keine Einladungen mehr aus „${esc(r.listName)}“.</p>`));
+    if (r.done) return c.html(page(uiText("Abgemeldet"), `<h1 style="font-size:1.4rem">${uiText("Schon erledigt")}</h1><p>${esc(uiText("Du bekommst keine Einladungen mehr aus „{0}“.", r.listName))}</p>`));
     return c.html(
       page(
-        "Abmelden",
-        `<h1 style="font-size:1.4rem">Keine Einladungen mehr?</h1><p>Du bekommst dann keine Einladungen mehr aus „${esc(r.listName)}“. Dein persönlicher Link zu diesem Formular funktioniert weiterhin.</p><form method="post"><button style="font:inherit;font-weight:600;padding:.7rem 1.1rem;border-radius:.5rem;border:0;background:#111827;color:#fff;cursor:pointer">Abmelden</button></form>`,
+        uiText("Abmelden"),
+        `<h1 style="font-size:1.4rem">${uiText("Keine Einladungen mehr?")}</h1><p>${esc(uiText("Du bekommst dann keine Einladungen mehr aus „{0}“. Dein persönlicher Link zu diesem Formular funktioniert weiterhin.", r.listName))}</p><form method="post"><button style="font:inherit;font-weight:600;padding:.7rem 1.1rem;border-radius:.5rem;border:0;background:#111827;color:#fff;cursor:pointer">${uiText("Abmelden")}</button></form>`,
       ),
     );
   });
@@ -214,7 +216,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       await db.update(schema.recipients).set({ unsubscribedAt: new Date() }).where(and(eq(schema.recipients.id, r.recipientId), isNull(schema.recipients.unsubscribedAt)));
       await db.update(schema.invitees).set({ optedOut: 1 }).where(eq(schema.invitees.recipientId, r.recipientId));
     }
-    return c.html(page("Abgemeldet", `<h1 style="font-size:1.4rem">Erledigt</h1><p>Du bekommst aus dieser Liste keine Einladungen mehr.</p>`));
+    return c.html(page(uiText("Abgemeldet"), `<h1 style="font-size:1.4rem">${uiText("Erledigt")}</h1><p>${uiText("Du bekommst aus dieser Liste keine Einladungen mehr.")}</p>`));
   });
 
   /**
@@ -226,18 +228,18 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   pub.post("/invites/:token/answer", rateLimit({ perMinute: 600, key: ipKey }), rateLimit({ perMinute: 40, key: (c) => `inv:${c.req.param("token")}` }), async (c) => {
     const token = c.req.param("token");
     const needsForm = () => c.json({ ok: false, needsForm: true }, 409);
-    if (!isInviteToken(token)) throw new HttpError(404, "Einladung nicht gefunden");
+    if (!isInviteToken(token)) throw new HttpError(404, uiText("Einladung nicht gefunden"));
     const [row] = await db.select({ inv: schema.invitees, form: schema.forms }).from(schema.invitees).innerJoin(schema.forms, eq(schema.forms.id, schema.invitees.formId)).where(eq(schema.invitees.token, token)).limit(1);
-    if (!row) throw new HttpError(404, "Einladung nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Einladung nicht gefunden"));
     const { form } = row;
     const inv = Automations.parse(form.automations ?? {}).invitations;
     if (form.status !== "live" || !form.publishedVersionId || !inv.questionInMail || inv.answerOnClick !== "direct") return needsForm();
     const [version] = await db.select().from(schema.formVersions).where(eq(schema.formVersions.id, form.publishedVersionId));
     const def = normalizeStored(version!.definition);
     const body = (await json(c)) as { key?: unknown; value?: unknown; answer?: unknown; hidden?: unknown; language?: unknown };
-    if (typeof body?.key !== "string" || (typeof body.value !== "string" && body.answer === undefined)) throw new HttpError(400, "Antwort fehlt");
+    if (typeof body?.key !== "string" || (typeof body.value !== "string" && body.answer === undefined)) throw new HttpError(400, uiText("Antwort fehlt"));
     const field = indexForm(def).fieldByKey.get(body.key);
-    if (!field) throw new HttpError(400, "Unbekannte Frage");
+    if (!field) throw new HttpError(400, uiText("Unbekannte Frage"));
     const prefill = inviteAnswers(def, { email: row.inv.email, name: row.inv.name });
     const q = mailQuestion(def, prefill, { full: await fullChoices(db, form.id, def) });
     if (!isMailQuestion(q) || q.field.id !== field.id || !q.completes.length) return needsForm();
@@ -268,7 +270,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
         throw e;
       }
     }
-    if (!row.inv.submissionId) return c.json({ ok: false, message: "Mit diesem Link wurde schon geantwortet." }, 409);
+    if (!row.inv.submissionId) return c.json({ ok: false, message: uiText("Mit diesem Link wurde schon geantwortet.") }, 409);
     const res = await editSubmission(db, { formId: form.id, submissionId: row.inv.submissionId, userId: null, changes: { [field.id]: answer }, source: "mail" });
     return c.json({ ok: true, updated: true, changed: res.changed, value: answer });
   });
@@ -277,14 +279,14 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   pub.get("/by-host", async (c) => {
     const raw = (c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "").split(",")[0]!.trim().toLowerCase();
     const host = raw.replace(/:\d+$/, "");
-    if (!host) throw new HttpError(404, "Kein Formular für diese Adresse");
+    if (!host) throw new HttpError(404, uiText("Kein Formular für diese Adresse"));
     const [row] = await db
       .select({ slug: schema.forms.slug })
       .from(schema.forms)
       .where(and(eq(schema.forms.customDomain, host), inArray(schema.forms.status, ["live", "closed"])))
       .limit(1);
     c.header("Cache-Control", "no-store");
-    if (!row) throw new HttpError(404, "Kein Formular für diese Adresse");
+    if (!row) throw new HttpError(404, uiText("Kein Formular für diese Adresse"));
     return c.json(row);
   });
 
@@ -362,9 +364,9 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
         try {
           await mailer!.send({
             to: r.email,
-            subject: `Später weitermachen: ${r.def.title}`,
-            text: `Hier kannst du „${r.def.title}“ fortsetzen:\n${url}\n\nDer Link ist bis zum ${until} gültig und persönlich – bitte nicht weitergeben.`,
-            html: `<p>Hier kannst du „${esc(r.def.title)}“ fortsetzen:</p><p><a href="${esc(url)}">Formular fortsetzen</a></p><p style="color:#6b7280;font-size:13px">Der Link ist bis zum ${esc(until)} gültig und persönlich – bitte nicht weitergeben.</p>`,
+            subject: uiText("Später weitermachen: {0}", r.def.title),
+            text: uiText("Hier kannst du „{0}“ fortsetzen:\n{1}\n\nDer Link ist bis zum {2} gültig und persönlich – bitte nicht weitergeben.", r.def.title, url, until),
+            html: `<p>${esc(uiText("Hier kannst du „{0}“ fortsetzen:", r.def.title))}</p><p><a href="${esc(url)}">${uiText("Formular fortsetzen")}</a></p><p style="color:#6b7280;font-size:13px">${esc(uiText("Der Link ist bis zum {0} gültig und persönlich – bitte nicht weitergeben.", until))}</p>`,
           });
           emailed = true;
         } catch (e) {
@@ -393,8 +395,8 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     bodyLimit({ maxSize: 105 * 1024 * 1024, onError: (c) => c.json({ ok: false, message: "too_large" }, 413) }),
     async (c) => {
       const { form, def } = await loadVersion(db, c.req.param("id"));
-      if (form.status !== "live") throw new HttpError(410, "Dieses Formular nimmt keine Antworten mehr an.");
-      if (form.accessPasswordHash && !verifyAccessToken(config.SESSION_SECRET, form.id, c.req.header("x-fobu-access"))) throw new HttpError(401, "Für dieses Formular ist ein Passwort nötig.");
+      if (form.status !== "live") throw new HttpError(410, uiText("Dieses Formular nimmt keine Antworten mehr an."));
+      if (form.accessPasswordHash && !verifyAccessToken(config.SESSION_SECRET, form.id, c.req.header("x-fobu-access"))) throw new HttpError(401, uiText("Für dieses Formular ist ein Passwort nötig."));
       return c.json(await storeUpload(c, form.id, def), 201);
     },
   );
@@ -404,8 +406,8 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const data = await c.req.formData();
     const file = data.get("file");
     const fieldId = data.get("fieldId");
-    if (!(file instanceof File) || typeof fieldId !== "string") throw new HttpError(400, "Datei fehlt");
-    if (allowField && !allowField(fieldId)) throw new HttpError(403, "Diese Angabe lässt sich nicht selbst ändern.");
+    if (!(file instanceof File) || typeof fieldId !== "string") throw new HttpError(400, uiText("Datei fehlt"));
+    if (allowField && !allowField(fieldId)) throw new HttpError(403, uiText("Diese Angabe lässt sich nicht selbst ändern."));
     const name = file.name.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 200) || "datei";
     checkUpload(def, fieldId, { name, size: file.size, type: file.type });
     const id = newId();
@@ -417,7 +419,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
 
   /* Selbstverwaltung per Link aus der Bestätigung (Storno). */
   const loadManaged = async (token: string) => {
-    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new HttpError(404, "Link ungültig");
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new HttpError(404, uiText("Link ungültig"));
     const [row] = await db
       .select({ sub: schema.submissions, form: schema.forms, version: schema.formVersions })
       .from(schema.submissions)
@@ -425,7 +427,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       .innerJoin(schema.formVersions, eq(schema.formVersions.id, schema.submissions.versionId))
       .where(eq(schema.submissions.manageTokenHash, sha256(token)))
       .limit(1);
-    if (!row) throw new HttpError(404, "Dieser Link ist ungültig oder die Anmeldung wurde gelöscht.");
+    if (!row) throw new HttpError(404, uiText("Dieser Link ist ungültig oder die Anmeldung wurde gelöscht."));
     return row;
   };
 
@@ -497,9 +499,9 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     async (c) => {
       const { sub, form, version } = await loadManaged(c.req.param("token"));
       const def = normalizeStored(version.definition);
-      if (!selfEditUntil(def, sub, form)) throw new HttpError(403, "Die Angaben lassen sich nicht mehr ändern. Bitte wende dich an die Veranstaltenden.");
+      if (!selfEditUntil(def, sub, form)) throw new HttpError(403, uiText("Die Angaben lassen sich nicht mehr ändern. Bitte wende dich an die Veranstaltenden."));
       const body = (await json(c)) as { answers?: unknown; other?: unknown; revision?: unknown };
-      if (!body?.answers || typeof body.answers !== "object" || typeof body.revision !== "number") throw new HttpError(400, "Angaben fehlen");
+      if (!body?.answers || typeof body.answers !== "object" || typeof body.revision !== "number") throw new HttpError(400, uiText("Angaben fehlen"));
       const locked = new Set((await paymentLocks(sub.id, def)).map((f) => f.id));
       const changes = selfEditChanges(
         def,
@@ -514,9 +516,9 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       );
       // Bestätigte E-Mail-Adressen lassen sich nur mit neuem Code ändern.
       const verifyErrors = unverifiedEmails(config.SESSION_SECRET, form.id, def, changes, (body as { verifications?: unknown }).verifications);
-      if (Object.keys(verifyErrors).length) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: verifyErrors });
+      if (Object.keys(verifyErrors).length) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: verifyErrors });
       const lookupErrors = await checkLookups(db, form.workspaceId, def, { ...(sub.answers as Record<string, unknown>), ...changes });
-      if (Object.keys(lookupErrors).length) throw new HttpError(422, "Bitte prüfe deine Angaben.", { ok: false, errors: lookupErrors });
+      if (Object.keys(lookupErrors).length) throw new HttpError(422, uiText("Bitte prüfe deine Angaben."), { ok: false, errors: lookupErrors });
       const res = await editSubmission(db, { formId: form.id, submissionId: sub.id, userId: null, changes, source: "self", baseRevision: body.revision });
       for (const key of res.removedFiles) await storage.remove(key).catch(() => {});
       return c.json({ ok: true, changed: res.changed, revision: res.revision });
@@ -531,9 +533,9 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     async (c) => {
       const { sub, form, version } = await loadManaged(c.req.param("token"));
       const def = normalizeStored(version.definition);
-      if (!selfEditUntil(def, sub, form)) throw new HttpError(403, "Die Angaben lassen sich nicht mehr ändern. Bitte wende dich an die Veranstaltenden.");
+      if (!selfEditUntil(def, sub, form)) throw new HttpError(403, uiText("Die Angaben lassen sich nicht mehr ändern. Bitte wende dich an die Veranstaltenden."));
       const approval = await approvalStatusOf(db, sub.id);
-      if (approval && APPROVAL_CLOSED.has(approval)) throw new HttpError(403, "Über deine Angaben wurde bereits entschieden – Änderungen bitte direkt beim Team anfragen.");
+      if (approval && APPROVAL_CLOSED.has(approval)) throw new HttpError(403, uiText("Über deine Angaben wurde bereits entschieden – Änderungen bitte direkt beim Team anfragen."));
       // Nur für Felder, die die Person selbst ändern darf.
       const idx = indexForm(def);
       return c.json(await storeUpload(c, form.id, def, (fid) => { const f = idx.fieldById.get(fid); return !!f && selfEditMode(f) === "edit"; }), 201);
@@ -542,7 +544,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
 
   pub.post("/manage/:token/cancel", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
     const { sub, form } = await loadManaged(c.req.param("token"));
-    if (!Automations.parse(form.automations ?? {}).confirmation.allowCancel) throw new HttpError(403, "Stornieren ist für dieses Formular nicht freigeschaltet.");
+    if (!Automations.parse(form.automations ?? {}).confirmation.allowCancel) throw new HttpError(403, uiText("Stornieren ist für dieses Formular nicht freigeschaltet."));
     const res = await cancelSubmission(db, sub.id);
     return c.json({ ok: true, alreadyCancelled: !res.cancelled });
   });
@@ -586,18 +588,18 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   sso.registerAuth(auth);
   auth.post("/login", rateLimit({ perMinute: config.RATE_LIMIT_LOGIN_PER_MINUTE, key: ipKey }), async (c) => {
     const body = z.object({ email: z.string().email(), password: z.string().min(1).max(500) }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "E-Mail und Passwort angeben");
+    if (!body.success) throw new HttpError(400, uiText("E-Mail und Passwort angeben"));
     const [user] = await db.select().from(schema.users).where(eq(schema.users.email, body.data.email.toLowerCase())).limit(1);
     // Gleiche Antwortzeit auch ohne Konto, damit E-Mails nicht erratbar sind.
     const ok = await verifyPassword(body.data.password, user?.passwordHash ?? "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     if (!user || !ok) {
       await auditRaw(null, null, body.data.email.toLowerCase(), "auth.login_failed", {}, undefined, ipKey(c));
-      throw new HttpError(401, "E-Mail oder Passwort ist falsch.");
+      throw new HttpError(401, uiText("E-Mail oder Passwort ist falsch."));
     }
-    if (user.disabledAt) throw new HttpError(403, "Dieses Konto ist deaktiviert. Wende dich an einen Administrator.");
+    if (user.disabledAt) throw new HttpError(403, uiText("Dieses Konto ist deaktiviert. Wende dich an einen Administrator."));
     // Passwort-Anmeldung nur für Administratoren (Notzugang), wenn so eingestellt
     const [mem] = await db.select({ role: schema.memberships.role, settings: schema.workspaces.settings }).from(schema.memberships).innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.memberships.workspaceId)).where(eq(schema.memberships.userId, user.id)).limit(1);
-    if (parseInstance(mem?.settings).passwordLogin === "admins" && mem?.role !== "admin") throw new HttpError(403, "Bitte melde dich über die Schaltfläche des Anmeldedienstes an.");
+    if (parseInstance(mem?.settings).passwordLogin === "admins" && mem?.role !== "admin") throw new HttpError(403, uiText("Bitte melde dich über die Schaltfläche des Anmeldedienstes an."));
     await createSession(c, db, config, user.id);
     await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
     const [m] = await db.select({ ws: schema.memberships.workspaceId }).from(schema.memberships).where(eq(schema.memberships.userId, user.id)).limit(1);
@@ -607,7 +609,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   /** Passwort über einen Link vom Administrator neu setzen. */
   const openReset = async (token: string) => {
     const [r] = await db.select().from(schema.passwordResets).where(eq(schema.passwordResets.id, sha256(token))).limit(1);
-    if (!r || r.usedAt || r.expiresAt < new Date()) throw new HttpError(410, "Dieser Link ist abgelaufen oder wurde schon benutzt.");
+    if (!r || r.usedAt || r.expiresAt < new Date()) throw new HttpError(410, uiText("Dieser Link ist abgelaufen oder wurde schon benutzt."));
     return r;
   };
   auth.get("/reset/:token", rateLimit({ perMinute: 30, key: ipKey }), async (c) => {
@@ -617,8 +619,8 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   });
   auth.post("/reset/:token", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
     const r = await openReset(c.req.param("token"));
-    const body = z.object({ password: z.string().min(10, "Mindestens 10 Zeichen").max(500) }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Passwort angeben");
+    const body = z.object({ password: z.string().min(10, uiText("Mindestens 10 Zeichen")).max(500) }).safeParse(await json(c));
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Passwort angeben"));
     await db.update(schema.users).set({ passwordHash: await hashPassword(body.data.password) }).where(eq(schema.users.id, r.userId));
     await db.update(schema.passwordResets).set({ usedAt: new Date() }).where(eq(schema.passwordResets.id, r.id));
     // Alle bisherigen Sitzungen beenden, dann neu anmelden.
@@ -637,10 +639,10 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   });
   auth.post("/invitation/:token", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
     const inv = await openInvitation(c.req.param("token"));
-    const body = z.object({ name: z.string().trim().min(1).max(200), password: z.string().min(10, "Mindestens 10 Zeichen").max(500) }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Name und Passwort angeben");
+    const body = z.object({ name: z.string().trim().min(1).max(200), password: z.string().min(10, uiText("Mindestens 10 Zeichen")).max(500) }).safeParse(await json(c));
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Name und Passwort angeben"));
     const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, inv.email)).limit(1);
-    if (exists) throw new HttpError(409, "Für diese E-Mail-Adresse gibt es schon ein Konto.");
+    if (exists) throw new HttpError(409, uiText("Für diese E-Mail-Adresse gibt es schon ein Konto."));
     const userId = newId();
     await db.transaction(async (tx) => {
       await tx.insert(schema.users).values({ id: userId, email: inv.email, name: body.data.name, passwordHash: await hashPassword(body.data.password) });
@@ -672,13 +674,13 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     // API-Schlüssel (Authorization: Bearer fobu_…) – für Skripte und n8n.
     const keyUser = await userFromApiKey(db, c.req.header("authorization"));
     if (keyUser) {
-      if (KEY_FORBIDDEN.some((re) => re.test(c.req.path))) throw new HttpError(403, "Mit API-Schlüsseln nicht erlaubt.");
+      if (KEY_FORBIDDEN.some((re) => re.test(c.req.path))) throw new HttpError(403, uiText("Mit API-Schlüsseln nicht erlaubt."));
       c.set("user", keyUser);
       return next();
     }
-    if (c.req.header("authorization")?.startsWith("Bearer ")) throw new HttpError(401, "API-Schlüssel ungültig oder zurückgezogen.");
+    if (c.req.header("authorization")?.startsWith("Bearer ")) throw new HttpError(401, uiText("API-Schlüssel ungültig oder zurückgezogen."));
     const user = await currentUser(c, db);
-    if (!user) throw new HttpError(401, "Bitte melde dich an.");
+    if (!user) throw new HttpError(401, uiText("Bitte melde dich an."));
     // CSRF-Schutz: Änderungen nur als JSON bzw. mit eigenem Header (SameSite=Lax deckt den Rest).
     if (!["GET", "HEAD"].includes(c.req.method)) {
       const ct = c.req.header("content-type") ?? "";
@@ -720,7 +722,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   const formFor = async (c: Context<Env>, need: Level, id: string = c.req.param("id")!) => {
     const user = c.get("user");
     const [form] = await db.select().from(schema.forms).where(and(eq(schema.forms.id, id), eq(schema.forms.workspaceId, user.workspaceId))).limit(1);
-    if (!form) throw new HttpError(404, "Formular nicht gefunden");
+    if (!form) throw new HttpError(404, uiText("Formular nicht gefunden"));
     requireLevel(formLevel(await accessOf(c), form), need);
     return form;
   };
@@ -730,7 +732,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   const canCreateSomewhere = async (c: Context<Env>) => {
     const a = await accessOf(c);
     if (a.isAdmin || rank(a.rootLevel) >= rank("edit") || [...a.folderGrants.values()].some((l) => rank(l) >= rank("edit"))) return;
-    throw new HttpError(403, "Du darfst keine Formulare anlegen.");
+    throw new HttpError(403, uiText("Du darfst keine Formulare anlegen."));
   };
 
   admin.get("/me", async (c) => {
@@ -823,7 +825,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const user = c.get("user");
     ownerOnly(user);
     const body = InstanceSettings.safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Ungültige Angaben"));
     await db.update(schema.workspaces).set({ settings: body.data }).where(eq(schema.workspaces.id, user.workspaceId));
     await audit(c, "instance.update", { type: "instance", label: body.data.name });
     return c.json(body.data);
@@ -832,10 +834,10 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   admin.post("/forms", async (c) => {
     const user = c.get("user");
     const body = z.object({ title: z.string().min(1).max(500), definition: z.unknown().optional(), folderId: z.string().max(64).nullish() }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Titel fehlt");
+    if (!body.success) throw new HttpError(400, uiText("Titel fehlt"));
     const folderId = body.data.folderId ?? null;
     if (folderId) await folderFor(c, folderId);
-    requireLevel(folderLevel(await accessOf(c), folderId), "edit", folderId ? "diesen Ordner" : "die oberste Ebene", false);
+    requireLevel(folderLevel(await accessOf(c), folderId), "edit", folderId ? uiText("diesen Ordner") : uiText("die oberste Ebene"), false);
     const form = await createForm(db, user.workspaceId, { title: body.data.title, definition: body.data.definition, folderId, createdBy: user.id });
     await audit(c, "form.create", { type: "form", id: form.id, label: form.title });
     return c.json({ ...publicFormRow(form), access: "manage" }, 201);
@@ -860,7 +862,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
         status: z.enum(["live", "closed"]).optional(),
       })
       .safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+    if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
     const patch: Partial<typeof schema.forms.$inferInsert> = { updatedAt: new Date() };
     let lint;
     if (body.data.draft !== undefined) {
@@ -871,11 +873,11 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     }
     if (body.data.slug) {
       const [taken] = await db.select({ id: schema.forms.id }).from(schema.forms).where(eq(schema.forms.slug, body.data.slug)).limit(1);
-      if (taken && taken.id !== form.id) throw new HttpError(409, "Diese Adresse ist schon vergeben.");
+      if (taken && taken.id !== form.id) throw new HttpError(409, uiText("Diese Adresse ist schon vergeben."));
       patch.slug = body.data.slug;
     }
     if (body.data.status) {
-      if (!form.publishedVersionId) throw new HttpError(409, "Bitte zuerst veröffentlichen.");
+      if (!form.publishedVersionId) throw new HttpError(409, uiText("Bitte zuerst veröffentlichen."));
       patch.status = body.data.status;
     }
     if (patch.draft === undefined) {
@@ -891,7 +893,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       .returning({ revision: schema.forms.revision });
     if (!saved) {
       const [cur] = await db.select({ revision: schema.forms.revision, updatedAt: schema.forms.updatedAt }).from(schema.forms).where(eq(schema.forms.id, form.id));
-      throw new HttpError(409, "Das Formular wurde inzwischen an anderer Stelle geändert.", { conflict: true, revision: cur?.revision, updatedAt: cur?.updatedAt });
+      throw new HttpError(409, uiText("Das Formular wurde inzwischen an anderer Stelle geändert."), { conflict: true, revision: cur?.revision, updatedAt: cur?.updatedAt });
     }
     return c.json({ ok: true, revision: saved.revision, ...(lint ? { lint } : {}) });
   });
@@ -932,7 +934,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       .select()
       .from(schema.formVersions)
       .where(and(eq(schema.formVersions.id, c.req.param("vid")), eq(schema.formVersions.formId, form.id), sql`${schema.formVersions.version} > 0`));
-    if (!v) throw new HttpError(404, "Version nicht gefunden");
+    if (!v) throw new HttpError(404, uiText("Version nicht gefunden"));
     const def = normalizeStored(v.definition);
     const [saved] = await db
       .update(schema.forms)
@@ -964,7 +966,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const data = await c.req.formData();
     const file = data.get("file");
     const fieldId = data.get("fieldId");
-    if (!(file instanceof File) || typeof fieldId !== "string") throw new HttpError(400, "Datei fehlt");
+    if (!(file instanceof File) || typeof fieldId !== "string") throw new HttpError(400, uiText("Datei fehlt"));
     const name = file.name.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 200) || "datei";
     checkUpload(def, fieldId, { name, size: file.size, type: file.type });
     const id = newId();
@@ -991,7 +993,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const form = await formFor(c, "edit");
     // Qualitätscheck: Fehler (z. B. Bestätigungsmail ohne E-Mail-Feld) blockieren wie Linterfehler.
     const quality = qualityCheck(parseDefinition(form.draft), Automations.parse(form.automations ?? {}));
-    if (blocksPublish(quality)) throw new HttpError(422, "Das Formular enthält Fehler und kann nicht veröffentlicht werden.", { lint: quality.filter((q) => q.severity === "error") });
+    if (blocksPublish(quality)) throw new HttpError(422, uiText("Das Formular enthält Fehler und kann nicht veröffentlicht werden."), { lint: quality.filter((q) => q.severity === "error") });
     await audit(c, "form.publish", { type: "form", id: form.id, label: form.title }, undefined);
     return c.json(await publishForm(db, form, user.id), 201);
   });
@@ -1025,7 +1027,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
       .innerJoin(schema.forms, eq(schema.forms.id, schema.files.formId))
       .where(and(eq(schema.files.id, c.req.param("id")), eq(schema.forms.workspaceId, user.workspaceId)))
       .limit(1);
-    if (!row) throw new HttpError(404, "Datei nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Datei nicht gefunden"));
     await formFor(c, "responses", row.file.formId);
     // Immer als Download – hochgeladene Inhalte werden nie im App-Ursprung ausgeführt.
     return c.body(storage.stream(row.file.storageKey), 200, {
@@ -1047,9 +1049,9 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const user = c.get("user");
     const form = await formFor(c, "edit");
     const text = ((await json(c)) as { text?: unknown })?.text;
-    if (typeof text !== "string" || text.length > 500_000) throw new HttpError(400, "Liste fehlt");
+    if (typeof text !== "string" || text.length > 500_000) throw new HttpError(400, uiText("Liste fehlt"));
     const { people, invalid } = parseRecipients(text);
-    if (people.length > 5000) throw new HttpError(413, "Höchstens 5000 Personen auf einmal");
+    if (people.length > 5000) throw new HttpError(413, uiText("Höchstens 5000 Personen auf einmal"));
     const added = await addInvitees(db, form.id, people);
     return c.json({ ok: true, added, skipped: people.length - added, invalid });
   });
@@ -1061,10 +1063,10 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     let at: Date | undefined;
     if (body?.at !== undefined && body.at !== null) {
       at = new Date(String(body.at));
-      if (Number.isNaN(at.getTime())) throw new HttpError(400, "Ungültiger Zeitpunkt");
-      if (at.getTime() < Date.now() + 60_000) throw new HttpError(400, "Der Zeitpunkt muss in der Zukunft liegen.");
-      if (at.getTime() > Date.now() + 366 * 864e5) throw new HttpError(400, "Höchstens ein Jahr im Voraus planen.");
-    } else if (form.status !== "live") throw new HttpError(409, "Bitte das Formular zuerst veröffentlichen.");
+      if (Number.isNaN(at.getTime())) throw new HttpError(400, uiText("Ungültiger Zeitpunkt"));
+      if (at.getTime() < Date.now() + 60_000) throw new HttpError(400, uiText("Der Zeitpunkt muss in der Zukunft liegen."));
+      if (at.getTime() > Date.now() + 366 * 864e5) throw new HttpError(400, uiText("Höchstens ein Jahr im Voraus planen."));
+    } else if (form.status !== "live") throw new HttpError(409, uiText("Bitte das Formular zuerst veröffentlichen."));
     const ids = body?.ids;
     const sent = await sendInvites(db, form.id, Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, 5000) : undefined, at);
     if (at) await audit(c, "invitees.schedule", { type: "form", id: form.id, label: form.title }, { at: at.toISOString(), count: sent });
@@ -1083,7 +1085,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const user = c.get("user");
     const form = await formFor(c, "edit");
     const parsed = Invitations.safeParse(((await json(c)) as { invitations?: unknown })?.invitations ?? Automations.parse(form.automations ?? {}).invitations);
-    if (!parsed.success) throw new HttpError(400, "Ungültige Einstellungen");
+    if (!parsed.success) throw new HttpError(400, uiText("Ungültige Einstellungen"));
     const inv = parsed.data;
     const [version] = form.publishedVersionId ? await db.select().from(schema.formVersions).where(eq(schema.formVersions.id, form.publishedVersionId)) : [];
     const def = normalizeStored(version?.definition ?? form.draft);
@@ -1118,9 +1120,9 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   });
 
   admin.post("/forms/:id/invitees/test", rateLimit({ perMinute: 5, key: ipKey }), async (c) => {
-    if (!c.get("user").email) throw new HttpError(400, "Für eine Testmail braucht dein Konto eine E-Mail-Adresse.");
+    if (!c.get("user").email) throw new HttpError(400, uiText("Für eine Testmail braucht dein Konto eine E-Mail-Adresse."));
     const { mail } = await invitePreview(c, true);
-    if (!mailer) throw new HttpError(503, "Mailversand ist nicht eingerichtet.");
+    if (!mailer) throw new HttpError(503, uiText("Mailversand ist nicht eingerichtet."));
     await mailer.send(mail);
     return c.json({ ok: true, to: mail.to, mailConfigured: mailer.configured });
   });
@@ -1153,7 +1155,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     }
     const parsed = Automations.safeParse(raw);
     if (!parsed.success) {
-      throw new HttpError(422, "Ungültige Automationen", { issues: parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.join("."), message: i.message })) });
+      throw new HttpError(422, uiText("Ungültige Automationen"), { issues: parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.join("."), message: i.message })) });
     }
     // Ziele früh prüfen, damit Tippfehler/Netzsperren sofort sichtbar werden statt erst bei der ersten Antwort.
     const targetIssues: Array<{ id: string; message: string }> = [];
@@ -1170,7 +1172,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const user = c.get("user");
     const form = await formFor(c, "manage");
     const hook = Automations.parse(form.automations ?? {}).webhooks.find((w) => w.id === c.req.param("wid"));
-    if (!hook) throw new HttpError(404, "Webhook nicht gefunden – erst speichern.");
+    if (!hook) throw new HttpError(404, uiText("Webhook nicht gefunden – erst speichern."));
     const def = normalizeStored(form.draft);
     const sample = buildPayload("test", form, form.publishedVersionId ?? "entwurf", def, {
       id: `test_${newId(8)}`,
@@ -1192,12 +1194,12 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   /** Vorschau eines Imports – legt nichts an; der Editor speichert erst nach Bestätigung. */
   /** Tabelle (Excel/CSV) lesen – für Listen-Import im Editor (Antwortmöglichkeiten, Matrix …). Nichts wird gespeichert. */
   admin.post("/tools/table", rateLimit({ perMinute: 30, key: ipKey }), async (c) => {
-    const body = z.object({ name: z.string().max(200), data: z.string().max(4_000_000, "Datei zu groß (höchstens 3 MB)") }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Datei fehlt");
+    const body = z.object({ name: z.string().max(200), data: z.string().max(4_000_000, uiText("Datei zu groß (höchstens 3 MB)")) }).safeParse(await json(c));
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Datei fehlt"));
     try {
       return c.json({ rows: await readTable(body.data.name, Buffer.from(body.data.data, "base64")) });
     } catch (e) {
-      throw new HttpError(400, e instanceof Error ? e.message : "Datei nicht lesbar");
+      throw new HttpError(400, e instanceof Error ? e.message : uiText("Datei nicht lesbar"));
     }
   });
 
@@ -1206,18 +1208,18 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
     const body = (await json(c)) as { source?: string; text?: unknown; url?: unknown; definition?: unknown };
     let result: { definition: FormDefinition; warnings: string[] };
     if (body.source === "text") {
-      if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError(400, "Text fehlt");
-      if (body.text.length > 100_000) throw new HttpError(413, "Text zu lang");
+      if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError(400, uiText("Text fehlt"));
+      if (body.text.length > 100_000) throw new HttpError(413, uiText("Text zu lang"));
       const r = parseQuestionText(body.text);
       result = { definition: specToDefinition(r.spec), warnings: r.warnings };
     } else if (body.source === "google") {
-      if (typeof body.url !== "string") throw new HttpError(400, "Link fehlt");
+      if (typeof body.url !== "string") throw new HttpError(400, uiText("Link fehlt"));
       const r = googleToSpec(extractLoadData(await fetchGoogleForm(body.url)));
       result = { definition: specToDefinition(r.spec), warnings: r.warnings };
     } else if (body.source === "json") {
       // Fobu-Datei (z. B. aus einer anderen Installation) – wird vollständig geprüft.
       result = { definition: parseDefinition(body.definition), warnings: [] };
-    } else throw new HttpError(400, "Quelle: text, google oder json");
+    } else throw new HttpError(400, uiText("Quelle: text, google oder json"));
     return c.json({ ...result, issues: lintForm(result.definition) });
   });
 
@@ -1228,8 +1230,8 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   /** Formular-Entwurf aus einer Beschreibung. Legt nichts an – der Editor speichert erst nach Bestätigung. */
   admin.post("/ai/forms", rateLimit({ perMinute: 6, key: ipKey }), async (c) => {
     await canCreateSomewhere(c);
-    const body = z.object({ prompt: z.string().trim().min(10, "Beschreibe das Formular in ein, zwei Sätzen.").max(4000) }).safeParse(await json(c));
-    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "Beschreibung fehlt");
+    const body = z.object({ prompt: z.string().trim().min(10, uiText("Beschreibe das Formular in ein, zwei Sätzen.")).max(4000) }).safeParse(await json(c));
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? uiText("Beschreibung fehlt"));
     return c.json(await generateForm(ai, body.data.prompt));
   });
 
@@ -1237,7 +1239,7 @@ export function createApp({ db, storage, config, mailer, webhookPolicy, ai = dis
   admin.post("/ai/edit", rateLimit({ perMinute: 10, key: ipKey }), async (c) => {
     await canCreateSomewhere(c);
     const body = (await json(c)) as { definition?: unknown; instruction?: unknown };
-    if (typeof body.instruction !== "string" || body.instruction.trim().length < 3 || body.instruction.length > 2000) throw new HttpError(400, "Was soll geändert werden?");
+    if (typeof body.instruction !== "string" || body.instruction.trim().length < 3 || body.instruction.length > 2000) throw new HttpError(400, uiText("Was soll geändert werden?"));
     const def = parseDefinition(body.definition);
     return c.json(await editWithAi(ai, def, body.instruction.trim()));
   });

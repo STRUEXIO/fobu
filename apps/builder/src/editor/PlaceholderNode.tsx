@@ -1,3 +1,4 @@
+import { uiText } from "../lib/editorLanguage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { mergeAttributes, Node, NodeViewWrapper, type ReactNodeViewProps, ReactNodeViewRenderer } from "@tiptap/react";
@@ -59,13 +60,13 @@ function PlaceholderChip({ node, updateAttributes, deleteNode, selected, editor 
         className={`mx-0.5 inline-flex max-w-56 items-center gap-1 rounded-md border px-1.5 py-px align-baseline text-[0.9em] leading-snug ${
           label ? "border-fobu/30 bg-fobu-tint text-fobu-deep" : "border-danger/40 bg-danger-tint text-danger"
         } ${selected ? "ring-2 ring-fobu/40" : ""}`}
-        title={`${placeholderSyntax({ scope, name, fallback })} – wird beim Ausfüllen ersetzt`}
-        aria-label={label ? `Platzhalter: ${label}${fallback ? `, sonst „${fallback}“` : ""}` : `Platzhalter: unbekanntes Feld ${name}`}
+        title={uiText("{0} – wird beim Ausfüllen ersetzt", placeholderSyntax({ scope, name, fallback }))}
+        aria-label={label ? uiText("Platzhalter: {0}{1}", label, fallback ? uiText(", sonst „{0}“", fallback) : "") : uiText("Platzhalter: unbekanntes Feld {0}", name)}
         onClick={() => editor.isEditable && setOpen((o) => !o)}
       >
         <Braces size={11} aria-hidden="true" />
-        <span className="truncate">{label ?? `unbekannt: ${name}`}</span>
-        {fallback && <span className="truncate opacity-70">· sonst „{fallback}“</span>}
+        <span className="truncate">{label ?? uiText("unbekannt: {0}", name)}</span>
+        {fallback && <span className="truncate opacity-70">{uiText("· sonst „{0}“", fallback)}</span>}
       </button>
       {open && btn.current && (
         <ChipPopover
@@ -107,15 +108,15 @@ function ChipPopover({ anchor, fallback, onSave, onRemove, onClose }: { anchor: 
       onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}
     >
       <label className="block">
-        <span className="label">Falls keine Angabe vorhanden ist</span>
-        <input className="input h-8" autoFocus placeholder="z. B. „du“ – sonst bleibt es leer" value={v} onChange={(e) => setV(e.target.value)} />
+        <span className="label">{uiText("Falls keine Angabe vorhanden ist")}</span>
+        <input className="input h-8" autoFocus placeholder={uiText("z. B. „du“ – sonst bleibt es leer")} value={v} onChange={(e) => setV(e.target.value)} />
       </label>
       <div className="flex justify-between gap-2">
         <button type="button" className="btn-ghost h-8 text-danger" onClick={onRemove}>
-          Entfernen
+          {uiText("Entfernen")}
         </button>
         <button type="submit" className="btn-primary h-8">
-          Übernehmen
+          {uiText("Übernehmen")}
         </button>
       </div>
     </form>,

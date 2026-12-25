@@ -66,6 +66,7 @@ const de = {
   reviewIntro: "Noch ist nichts abgeschickt. Du kannst jeden Abschnitt noch ändern.",
   reviewEdit: (section: string) => `${section} ändern`,
   reviewEmpty: "keine Angabe",
+  dismissNotice: "Hinweis schließen",
   draftDiscard: "Neu beginnen",
   redirecting: "Du wirst weitergeleitet …",
   redirectLink: "Weiter zur nächsten Seite",

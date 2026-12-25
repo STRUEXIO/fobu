@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "../lib/editorLanguage";
 import { useEffect, useState } from "react";
 import { ArrowLeft, LayoutTemplate, Pencil, Trash2 } from "lucide-react";
 import { isField } from "@fobu/schema";
@@ -6,7 +7,7 @@ import { api, ApiError, type BrandKit, type DataSource, type LibraryItem, type O
 import { Link } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 
-const fmt = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
+const fmt = { format: (value: Date | number) => new Intl.DateTimeFormat(uiRegion(), { dateStyle: "medium" }).format(value) };
 type Tab = "marke" | "vorlagen" | "bausteine" | "daten";
 
 /** Gemeinsame Wiederverwendung im Team: Markenpakete, eigene Vorlagen, Bausteine. */
@@ -22,7 +23,7 @@ export function LibraryPage() {
     setError(null);
     Promise.all([api.brandKits(), api.templates(), api.library(), api.dataSources()]).then(
       ([k, t, l, d]) => (setKits(k), setTemplates(t), setItems(l), setSources(d)),
-      (e) => setError(e instanceof ApiError ? e.message : "Bibliothek konnte nicht geladen werden."),
+      (e) => setError(e instanceof ApiError ? e.message : uiText("Bibliothek konnte nicht geladen werden.")),
     );
   };
   useEffect(load, []);
@@ -32,34 +33,34 @@ export function LibraryPage() {
       setMsg(done);
       load();
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : "Aktion fehlgeschlagen.");
+      setMsg(e instanceof ApiError ? e.message : uiText("Aktion fehlgeschlagen."));
     }
   };
   const rename = (current: string, save: (name: string) => Promise<unknown>) => {
-    const name = window.prompt("Neuer Name", current)?.trim();
-    if (name && name !== current) void act(() => save(name), "Umbenannt.");
+    const name = window.prompt(uiText("Neuer Name"), current)?.trim();
+    if (name && name !== current) void act(() => save(name), uiText("Umbenannt."));
   };
 
   return (
     <div className="min-h-full">
       <header className="flex h-14 items-center gap-3 border-b border-line bg-paper px-3">
-        <Link to="/" className="icon-btn" aria-label="Zur Formularübersicht">
+        <Link to="/" className="icon-btn" aria-label={uiText("Zur Formularübersicht")}>
           <ArrowLeft size={18} />
         </Link>
         <LayoutTemplate size={18} className="text-fobu" aria-hidden="true" />
-        <h1 className="font-bold">Bibliothek</h1>
+        <h1 className="font-bold">{uiText("Bibliothek")}</h1>
       </header>
       <main className="mx-auto max-w-4xl space-y-4 px-5 py-6">
         <p className="text-sm text-ink-soft">
-          Was hier liegt, steht allen im Team zur Verfügung. Vorlagen und Bausteine werden beim Verwenden kopiert. Markenpakete können Formulare zentral gestalten: Verknüpfte Formulare übernehmen Änderungen, wenn ihr das beim Speichern des Pakets auswählt.
+          {uiText("Was hier liegt, steht allen im Team zur Verfügung. Vorlagen und Bausteine werden beim Verwenden kopiert. Markenpakete können Formulare zentral gestalten: Verknüpfte Formulare übernehmen Änderungen, wenn ihr das beim Speichern des Pakets auswählt.")}
         </p>
-        <div role="tablist" aria-label="Bereiche" className="flex gap-1 border-b border-line">
+        <div role="tablist" aria-label={uiText("Bereiche")} className="flex gap-1 border-b border-line">
           {(
             [
-              ["marke", `Markenpakete (${kits?.length ?? "…"})`],
-              ["vorlagen", `Eigene Vorlagen (${templates?.length ?? "…"})`],
-              ["bausteine", `Bausteine (${items?.length ?? "…"})`],
-              ["daten", `Datenquellen (${sources?.length ?? "…"})`],
+              ["marke", uiText("Markenpakete ({0})", kits?.length ?? "…")],
+              ["vorlagen", uiText("Eigene Vorlagen ({0})", templates?.length ?? "…")],
+              ["bausteine", uiText("Bausteine ({0})", items?.length ?? "…")],
+              ["daten", uiText("Datenquellen ({0})", sources?.length ?? "…")],
             ] as const
           ).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={tab === v} className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === v ? "border-fobu text-ink" : "border-transparent text-mute hover:text-ink"}`} onClick={() => setTab(v)}>
@@ -76,7 +77,7 @@ export function LibraryPage() {
 
         {tab === "marke" && kits && (
           <ul className="space-y-2">
-            {kits.length === 0 && <li className="text-sm text-mute">Noch keine Markenpakete. Im Editor unter „Design“ → „Gestaltung als Markenpaket speichern“ anlegen.</li>}
+            {kits.length === 0 && <li className="text-sm text-mute">{uiText("Noch keine Markenpakete. Im Editor unter „Design“ → „Gestaltung als Markenpaket speichern“ anlegen.")}</li>}
             {kits.map((k) => {
               const warn = themeContrastWarnings({ ...k.theme } as never);
               return (
@@ -91,19 +92,19 @@ export function LibraryPage() {
                       {k.name}
                     </span>
                     <span className="block text-xs text-mute">
-                      {k.forms === 1 ? "1 verknüpftes Formular" : `${k.forms} verknüpfte Formulare`} · {warn.length ? <span className="text-danger">Kontrast prüfen</span> : "Kontraste geprüft"}
+                      {k.forms === 1 ? uiText("1 verknüpftes Formular") : uiText("{0} verknüpfte Formulare", k.forms)} · {warn.length ? <span className="text-danger">{uiText("Kontrast prüfen")}</span> : uiText("Kontraste geprüft")}
                     </span>
                   </span>
                   {k.canChange && (
                     <>
-                      <button className="icon-btn" aria-label={`${k.name} umbenennen`} onClick={() => rename(k.name, (name) => api.updateBrandKit(k.id, { name }))}>
+                      <button className="icon-btn" aria-label={uiText("{0} umbenennen", k.name)} onClick={() => rename(k.name, (name) => api.updateBrandKit(k.id, { name }))}>
                         <Pencil size={15} />
                       </button>
                       <button
                         className="icon-btn hover:text-danger"
-                        aria-label={`${k.name} löschen`}
+                        aria-label={uiText("{0} löschen", k.name)}
                         onClick={() => {
-                          if (window.confirm(`Markenpaket „${k.name}“ löschen? ${k.forms ? `${k.forms} verknüpfte Formulare behalten die Gestaltung als eigene Kopie.` : ""}`)) void act(() => api.deleteBrandKit(k.id), "Markenpaket gelöscht.");
+                          if (window.confirm(uiText("Markenpaket „{0}“ löschen? {1}", k.name, k.forms ? uiText("{0} verknüpfte Formulare behalten die Gestaltung als eigene Kopie.", k.forms) : ""))) void act(() => api.deleteBrandKit(k.id), uiText("Markenpaket gelöscht."));
                         }}
                       >
                         <Trash2 size={15} />
@@ -118,7 +119,7 @@ export function LibraryPage() {
 
         {tab === "vorlagen" && templates && (
           <ul className="space-y-2">
-            {templates.length === 0 && <li className="text-sm text-mute">Noch keine eigenen Vorlagen. Im Editor über „Als Vorlage speichern“ anlegen.</li>}
+            {templates.length === 0 && <li className="text-sm text-mute">{uiText("Noch keine eigenen Vorlagen. Im Editor über „Als Vorlage speichern“ anlegen.")}</li>}
             {templates.map((t) => {
               const n = t.definition.pages.reduce((a, p) => a + p.blocks.filter(isField).length, 0);
               return (
@@ -127,21 +128,21 @@ export function LibraryPage() {
                     <span className="block font-semibold">{t.name}</span>
                     <span className="block text-xs text-mute">
                       {t.description ? `${t.description} · ` : ""}
-                      {n} Fragen · aktualisiert {fmt.format(new Date(t.updatedAt))}
-                      {t.author ? ` · von ${t.author}` : ""}
+                      {n} {uiText("Fragen · aktualisiert")} {fmt.format(new Date(t.updatedAt))}
+                      {t.author ? uiText(" · von {0}", t.author) : ""}
                     </span>
                   </span>
                   {t.sourceFormId && (
                     <Link to={`/forms/${t.sourceFormId}`} className="btn-ghost h-8 text-sm">
-                      Ursprungsformular
+                      {uiText("Ursprungsformular")}
                     </Link>
                   )}
                   {t.canChange && (
                     <>
-                      <button className="icon-btn" aria-label={`${t.name} umbenennen`} onClick={() => rename(t.name, (name) => api.updateTemplate(t.id, { name }))}>
+                      <button className="icon-btn" aria-label={uiText("{0} umbenennen", t.name)} onClick={() => rename(t.name, (name) => api.updateTemplate(t.id, { name }))}>
                         <Pencil size={15} />
                       </button>
-                      <button className="icon-btn hover:text-danger" aria-label={`${t.name} löschen`} onClick={() => window.confirm(`Vorlage „${t.name}“ löschen? Formulare, die daraus entstanden sind, bleiben erhalten.`) && void act(() => api.deleteTemplate(t.id), "Vorlage gelöscht.")}>
+                      <button className="icon-btn hover:text-danger" aria-label={uiText("{0} löschen", t.name)} onClick={() => window.confirm(uiText("Vorlage „{0}“ löschen? Formulare, die daraus entstanden sind, bleiben erhalten.", t.name)) && void act(() => api.deleteTemplate(t.id), uiText("Vorlage gelöscht."))}>
                         <Trash2 size={15} />
                       </button>
                     </>
@@ -154,7 +155,7 @@ export function LibraryPage() {
 
         {tab === "bausteine" && items && (
           <ul className="space-y-2">
-            {items.length === 0 && <li className="text-sm text-mute">Noch keine Bausteine. Im Editor bei einer Frage oder Seite „Als Baustein speichern“ wählen.</li>}
+            {items.length === 0 && <li className="text-sm text-mute">{uiText("Noch keine Bausteine. Im Editor bei einer Frage oder Seite „Als Baustein speichern“ wählen.")}</li>}
             {items.map((i) => {
               const labels = i.content.blocks.filter(isField).map((b) => b.label);
               return (
@@ -162,11 +163,11 @@ export function LibraryPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{i.name}</span>
                     <span className="block truncate text-xs text-mute">
-                      {i.kind === "page" ? "Seite" : "Fragen"} · {labels.join(" · ") || "ohne Fragen"}
+                      {i.kind === "page" ? uiText("Seite") : uiText("Fragen")} · {labels.join(" · ") || uiText("ohne Fragen")}
                     </span>
                   </span>
                   {i.canChange && (
-                    <button className="icon-btn hover:text-danger" aria-label={`${i.name} löschen`} onClick={() => window.confirm(`Baustein „${i.name}“ löschen?`) && void act(() => api.deleteLibraryItem(i.id), "Baustein gelöscht.")}>
+                    <button className="icon-btn hover:text-danger" aria-label={uiText("{0} löschen", i.name)} onClick={() => window.confirm(uiText("Baustein „{0}“ löschen?", i.name)) && void act(() => api.deleteLibraryItem(i.id), uiText("Baustein gelöscht."))}>
                       <Trash2 size={15} />
                     </button>
                   )}
@@ -193,25 +194,25 @@ function DataSources({ sources, act }: { sources: DataSource[]; act: (fn: () => 
         className="space-y-2 rounded-[var(--radius-card)] bg-paper p-4 shadow-[var(--shadow-paper)]"
         onSubmit={(e) => {
           e.preventDefault();
-          void act(() => api.createDataSource(name.trim(), csv), `Datenquelle „${name.trim()}“ angelegt.`).then(() => (setName(""), setCsv("")));
+          void act(() => api.createDataSource(name.trim(), csv), uiText("Datenquelle „{0}“ angelegt.", name.trim())).then(() => (setName(""), setCsv("")));
         }}
       >
-        <h2 className="font-bold">Neue Datenquelle</h2>
-        <p className="text-sm text-mute">Eine Tabelle mit Kopfzeile, z. B. Standorte, Kurse oder Mitgliedsnummern. In Excel „Speichern unter → CSV“ wählen oder die Zellen kopieren und unten einfügen.</p>
+        <h2 className="font-bold">{uiText("Neue Datenquelle")}</h2>
+        <p className="text-sm text-mute">{uiText("Eine Tabelle mit Kopfzeile, z. B. Standorte, Kurse oder Mitgliedsnummern. In Excel „Speichern unter → CSV“ wählen oder die Zellen kopieren und unten einfügen.")}</p>
         <label className="block max-w-sm">
-          <span className="label">Name</span>
-          <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="z. B. Standorte" />
+          <span className="label">{uiText("Name")}</span>
+          <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={uiText("z. B. Standorte")} />
         </label>
         <label className="block">
-          <span className="label">CSV-Datei</span>
+          <span className="label">{uiText("CSV-Datei")}</span>
           <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={async (e) => e.target.files?.[0] && setCsv(await readFile(e.target.files[0]))} />
         </label>
         <label className="block">
-          <span className="label">… oder Tabelle einfügen</span>
-          <textarea className="input h-28 py-2 font-mono text-xs" value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"Bundesland;Ort;PLZ\nBaden-Württemberg;Eberbach;69412"} />
+          <span className="label">{uiText("… oder Tabelle einfügen")}</span>
+          <textarea className="input h-28 py-2 font-mono text-xs" value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={uiText("Bundesland;Ort;PLZ\nBaden-Württemberg;Eberbach;69412")} />
         </label>
         <button className="btn-primary" disabled={!name.trim() || !csv.trim()}>
-          Datenquelle anlegen
+          {uiText("Datenquelle anlegen")}
         </button>
       </form>
       <ul className="space-y-2">
@@ -220,18 +221,18 @@ function DataSources({ sources, act }: { sources: DataSource[]; act: (fn: () => 
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{s.name}</span>
               <span className="block truncate text-xs text-mute">
-                {s.rowCount} Zeilen · Spalten: {s.columns.join(", ")}
-                {s.updatedAt ? ` · Stand ${fmt.format(new Date(s.updatedAt))}` : ""}
+                {s.rowCount} {uiText("Zeilen · Spalten:")} {s.columns.join(", ")}
+                {s.updatedAt ? (" " + uiText("· Stand {0}", fmt.format(new Date(s.updatedAt)))) : ""}
               </span>
             </span>
             {s.canChange && (
               <>
                 <label className="btn-outline h-8 cursor-pointer text-sm">
-                  Daten ersetzen
+                  {uiText("Daten ersetzen")}
                   <input
                     type="file"
                     className="sr-only"
-                    aria-label={`Neue Daten für ${s.name}`}
+                    aria-label={uiText("Neue Daten für {0}", s.name)}
                     accept=".csv,.tsv,.txt,text/csv,text/plain"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
@@ -239,12 +240,12 @@ function DataSources({ sources, act }: { sources: DataSource[]; act: (fn: () => 
                       const text = await readFile(f);
                       void act(async () => {
                         const r = await api.updateDataSource(s.id, { csv: text });
-                        if (r.missingColumns.length) window.alert(`Hinweis: Diese Spalten fehlen jetzt: ${r.missingColumns.join(", ")}. Formulare, die sie nutzen, bitte prüfen.`);
-                      }, "Daten ersetzt – alle Formulare nutzen ab sofort den neuen Stand.");
+                        if (r.missingColumns.length) window.alert(uiText("Hinweis: Diese Spalten fehlen jetzt: {0}. Formulare, die sie nutzen, bitte prüfen.", r.missingColumns.join(", ")));
+                      }, uiText("Daten ersetzt – alle Formulare nutzen ab sofort den neuen Stand."));
                     }}
                   />
                 </label>
-                <button className="icon-btn hover:text-danger" aria-label={`${s.name} löschen`} onClick={() => window.confirm(`Datenquelle „${s.name}“ löschen? Formulare, die sie nutzen, können die Auswahl dann nicht mehr laden.`) && void act(() => api.deleteDataSource(s.id), "Datenquelle gelöscht.")}>
+                <button className="icon-btn hover:text-danger" aria-label={uiText("{0} löschen", s.name)} onClick={() => window.confirm(uiText("Datenquelle „{0}“ löschen? Formulare, die sie nutzen, können die Auswahl dann nicht mehr laden.", s.name)) && void act(() => api.deleteDataSource(s.id), uiText("Datenquelle gelöscht."))}>
                   <Trash2 size={15} />
                 </button>
               </>

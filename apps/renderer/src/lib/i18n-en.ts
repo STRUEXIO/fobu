@@ -67,6 +67,7 @@ export const en: Strings = {
   reviewIntro: "Nothing has been sent yet. You can still change every section.",
   reviewEdit: (section: string) => `Change ${section}`,
   reviewEmpty: "no answer",
+  dismissNotice: "Dismiss notice",
   draftDiscard: "Start over",
   redirecting: "Redirecting …",
   redirectLink: "Continue to the next page",

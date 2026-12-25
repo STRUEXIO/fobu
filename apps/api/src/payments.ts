@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -75,13 +76,13 @@ export async function cancelPayment(tx: Tx, submissionId: string, userId: string
   const [p] = await tx.select().from(schema.payments).where(eq(schema.payments.submissionId, submissionId)).for("update");
   if (!p) return { refundDue: false };
   if (p.status === "paid" || p.status === "partially_refunded" || p.status === "pending") {
-    await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId: p.id, type: "refund_due", userId, note: p.status === "pending" ? "Storniert, während die Zahlung bestätigt wird – bitte prüfen und ggf. erstatten." : "Storniert – bitte prüfen und ggf. erstatten." });
+    await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId: p.id, type: "refund_due", userId, note: p.status === "pending" ? uiText("Storniert, während die Zahlung bestätigt wird – bitte prüfen und ggf. erstatten.") : uiText("Storniert – bitte prüfen und ggf. erstatten.") });
     return { refundDue: true };
   }
   if (p.status === "refunded" || p.status === "canceled") return { refundDue: false };
   await retireAttempts(tx, p.id);
   await tx.update(schema.payments).set({ status: "canceled", updatedAt: new Date() }).where(eq(schema.payments.id, p.id));
-  await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId: p.id, type: "canceled", userId, note: "Antwort storniert" });
+  await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId: p.id, type: "canceled", userId, note: uiText("Antwort storniert") });
   return { refundDue: false };
 }
 
@@ -135,26 +136,26 @@ function form(obj: Record<string, unknown>, prefix = "", out = new URLSearchPara
 }
 
 async function stripe(d: PayDeps, method: "GET" | "POST", path: string, body?: Record<string, unknown>, idempotencyKey?: string) {
-  if (!d.config.STRIPE_SECRET_KEY) throw new HttpError(503, "Stripe ist nicht eingerichtet.");
+  if (!d.config.STRIPE_SECRET_KEY) throw new HttpError(503, uiText("Stripe ist nicht eingerichtet."));
   const res = await doFetch(d)(`${d.config.STRIPE_API_BASE}${path}`, {
     method,
     headers: { authorization: `Bearer ${d.config.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded", ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) },
     ...(body ? { body: form(body).toString() } : {}),
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, any>;
-  if (!res.ok) throw new HttpError(502, `Stripe: ${json.error?.message ?? res.status}`);
+  if (!res.ok) throw new HttpError(502, uiText("Stripe: {0}", json.error?.message ?? res.status));
   return json;
 }
 
 async function mollie(d: PayDeps, method: "GET" | "POST" | "DELETE", path: string, body?: unknown) {
-  if (!d.config.MOLLIE_API_KEY) throw new HttpError(503, "Mollie ist nicht eingerichtet.");
+  if (!d.config.MOLLIE_API_KEY) throw new HttpError(503, uiText("Mollie ist nicht eingerichtet."));
   const res = await doFetch(d)(`${d.config.MOLLIE_API_BASE}${path}`, {
     method,
     headers: { authorization: `Bearer ${d.config.MOLLIE_API_KEY}`, "content-type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, any>;
-  if (!res.ok) throw new HttpError(502, `Mollie: ${json.detail ?? json.title ?? res.status}`);
+  if (!res.ok) throw new HttpError(502, uiText("Mollie: {0}", json.detail ?? json.title ?? res.status));
   return json;
 }
 
@@ -212,10 +213,10 @@ async function providerPaid(d: PayDeps, paymentId: string, provider: Provider, r
   const note = (type: string, text: string) =>
     d.db.insert(schema.paymentEvents).values({ id: newId(), paymentId, eventKey: `${type}:${provider}:${ref}`, type, note: text, ...(cents !== null ? { amountCents: cents } : {}) }).onConflictDoNothing();
   if (FINAL_OK.has(p.status) && p.providerRef !== ref) {
-    await note("duplicate_payment", `Zusätzlich bezahlt über ${provider === "stripe" ? "Stripe" : "Mollie"} (${ref}) – bitte prüfen und erstatten.`);
+    await note("duplicate_payment", uiText("Zusätzlich bezahlt über {0} ({1}) – bitte prüfen und erstatten.", provider === "stripe" ? "Stripe" : "Mollie", ref));
     return;
   }
-  if (cents !== null && cents !== p.amountCents) await note("amount_mismatch", `Bezahlt ${formatMoney(cents, p.currency)} statt ${formatMoney(p.amountCents, p.currency)} (Bezahlseite vor einer Änderung).`);
+  if (cents !== null && cents !== p.amountCents) await note("amount_mismatch", uiText("Bezahlt {0} statt {1} (Bezahlseite vor einer Änderung).", formatMoney(cents, p.currency), formatMoney(p.amountCents, p.currency)));
   if (p.providerRef !== ref) await d.db.update(schema.payments).set({ provider, providerRef: ref }).where(eq(schema.payments.id, paymentId));
 }
 
@@ -262,7 +263,7 @@ export async function applyStatus(db: Db, paymentId: string, next: { status: Pay
     if (becamePaid) {
       // Zahlung kommt nach einem Storno doch noch an (z. B. Überweisung): Geld ist da, Team muss erstatten.
       const [sub] = await tx.select({ status: schema.submissions.status }).from(schema.submissions).where(eq(schema.submissions.id, p.submissionId));
-      if (sub?.status === "cancelled") await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId, type: "refund_due", note: "Nach dem Storno bezahlt – bitte erstatten." });
+      if (sub?.status === "cancelled") await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId, type: "refund_due", note: uiText("Nach dem Storno bezahlt – bitte erstatten.") });
     }
     return { changed: true, becamePaid };
   });
@@ -346,7 +347,7 @@ export function registerPaymentPublicRoutes(pub: Hono<Env>, d: PayDeps & { rateL
   const byToken = async (token: string) => {
     const id = verifyPaymentToken(config.SESSION_SECRET, token);
     const row = id ? await loadPayment(db, id) : null;
-    if (!row) throw new HttpError(404, "Zahlung nicht gefunden");
+    if (!row) throw new HttpError(404, uiText("Zahlung nicht gefunden"));
     return row;
   };
 
@@ -366,28 +367,28 @@ export function registerPaymentPublicRoutes(pub: Hono<Env>, d: PayDeps & { rateL
     const { p, def, form, subStatus } = await byToken(token);
     const body = (await c.req.json().catch(() => ({}))) as { method?: unknown };
     const method = body.method as Provider;
-    if (FINAL_OK.has(p.status)) throw new HttpError(409, "Diese Zahlung ist bereits erledigt.");
-    if (subStatus === "cancelled") throw new HttpError(409, "Diese Anmeldung wurde storniert – es ist nichts mehr zu bezahlen.");
-    if (subStatus === "waitlist") throw new HttpError(409, "Du stehst auf der Warteliste. Bezahlen kannst du, sobald du nachrückst – wir schicken dir dann den Link.");
-    if (!def.payment.methods.includes(method) || !providersAvailable(config)[method]) throw new HttpError(400, "Diese Zahlart ist nicht verfügbar.");
+    if (FINAL_OK.has(p.status)) throw new HttpError(409, uiText("Diese Zahlung ist bereits erledigt."));
+    if (subStatus === "cancelled") throw new HttpError(409, uiText("Diese Anmeldung wurde storniert – es ist nichts mehr zu bezahlen."));
+    if (subStatus === "waitlist") throw new HttpError(409, uiText("Du stehst auf der Warteliste. Bezahlen kannst du, sobald du nachrückst – wir schicken dir dann den Link."));
+    if (!def.payment.methods.includes(method) || !providersAvailable(config)[method]) throw new HttpError(400, uiText("Diese Zahlart ist nicht verfügbar."));
     const returnUrl = `${base()}/f/${form.slug}/zahlung#${token}`;
     const description = (def.payment.description || form.title).slice(0, 140);
-    if (p.status === "pending") throw new HttpError(409, "Diese Zahlung wird gerade bestätigt.");
-    if (p.amountCents <= 0) throw new HttpError(409, "Es ist nichts zu bezahlen.");
+    if (p.status === "pending") throw new HttpError(409, uiText("Diese Zahlung wird gerade bestätigt."));
+    if (p.amountCents <= 0) throw new HttpError(409, uiText("Es ist nichts zu bezahlen."));
     // Je Zahlung immer nur ein Checkout gleichzeitig: Doppelklick, zweiter Tab und verlorene Antwort
     // landen bei derselben Bezahlseite statt bei einer weiteren.
     const out = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`payment:${p.id}`}))`);
       // Zeilensperre: Storno (cancelPayment) und Checkout laufen nacheinander, nie verschränkt.
       const [fresh] = await tx.select().from(schema.payments).where(eq(schema.payments.id, p.id)).for("update");
-      if (!fresh || FINAL_OK.has(fresh.status)) throw new HttpError(409, "Diese Zahlung ist bereits erledigt.");
+      if (!fresh || FINAL_OK.has(fresh.status)) throw new HttpError(409, uiText("Diese Zahlung ist bereits erledigt."));
       const [sub] = await tx.select({ status: schema.submissions.status }).from(schema.submissions).where(eq(schema.submissions.id, fresh.submissionId));
-      if (sub?.status === "cancelled") throw new HttpError(409, "Diese Anmeldung wurde storniert – es ist nichts mehr zu bezahlen.");
-      if (sub?.status === "waitlist") throw new HttpError(409, "Du stehst auf der Warteliste. Bezahlen kannst du, sobald du nachrückst – wir schicken dir dann den Link.");
+      if (sub?.status === "cancelled") throw new HttpError(409, uiText("Diese Anmeldung wurde storniert – es ist nichts mehr zu bezahlen."));
+      if (sub?.status === "waitlist") throw new HttpError(409, uiText("Du stehst auf der Warteliste. Bezahlen kannst du, sobald du nachrückst – wir schicken dir dann den Link."));
       if (method === "transfer") {
         await retireAttempts(tx, fresh.id);
         await tx.update(schema.payments).set({ provider: "transfer", providerRef: null, status: "open", updatedAt: new Date() }).where(eq(schema.payments.id, fresh.id));
-        await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId: fresh.id, type: "checkout", note: "Überweisung" });
+        await tx.insert(schema.paymentEvents).values({ id: newId(), paymentId: fresh.id, type: "checkout", note: uiText("Überweisung") });
         return { transfer: publicView({ ...fresh, provider: "transfer" }, def, form, config) };
       }
       const [active] = await tx
@@ -450,7 +451,7 @@ export function registerPaymentPublicRoutes(pub: Hono<Env>, d: PayDeps & { rateL
   pub.post("/payments/stripe/webhook", async (c) => {
     const secret = config.STRIPE_WEBHOOK_SECRET;
     const raw = await c.req.text();
-    if (!secret || !verifyStripeSignature(secret, raw, c.req.header("stripe-signature"))) throw new HttpError(400, "Ungültige Signatur");
+    if (!secret || !verifyStripeSignature(secret, raw, c.req.header("stripe-signature"))) throw new HttpError(400, uiText("Ungültige Signatur"));
     const event = JSON.parse(raw) as { id: string; type: string; data: { object: Record<string, any> } };
     const o = event.data.object;
     const paymentId: string | undefined = o.metadata?.payment_id ?? o.client_reference_id;
@@ -483,7 +484,7 @@ export function registerPaymentPublicRoutes(pub: Hono<Env>, d: PayDeps & { rateL
   pub.post("/payments/mollie/webhook", d.rateLimited, async (c) => {
     const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
     const mollieId = typeof body.id === "string" ? body.id : "";
-    if (!/^tr_[A-Za-z0-9]+$/.test(mollieId)) throw new HttpError(400, "Unbekannte Zahlung");
+    if (!/^tr_[A-Za-z0-9]+$/.test(mollieId)) throw new HttpError(400, uiText("Unbekannte Zahlung"));
     const [a] = await db.select({ paymentId: schema.paymentAttempts.paymentId }).from(schema.paymentAttempts).where(and(eq(schema.paymentAttempts.provider, "mollie"), eq(schema.paymentAttempts.providerRef, mollieId)));
     const [p] = a ? [{ id: a.paymentId }] : await db.select({ id: schema.payments.id }).from(schema.payments).where(and(eq(schema.payments.provider, "mollie"), eq(schema.payments.providerRef, mollieId)));
     if (p) await mollieApply(d, p.id, mollieId);
@@ -499,7 +500,7 @@ export function registerPaymentRoutes(admin: Hono<Env>, d: PayDeps & { formFor: 
   const forSubmission = async (c: Context<Env>, need: Level) => {
     const form = await formFor(c, need);
     const [p] = await db.select().from(schema.payments).where(and(eq(schema.payments.submissionId, c.req.param("sid")!), eq(schema.payments.formId, form.id)));
-    if (!p) throw new HttpError(404, "Für diese Antwort gibt es keine Zahlung.");
+    if (!p) throw new HttpError(404, uiText("Für diese Antwort gibt es keine Zahlung."));
     return { form, p };
   };
 
@@ -522,7 +523,7 @@ export function registerPaymentRoutes(admin: Hono<Env>, d: PayDeps & { formFor: 
     const note = typeof body.note === "string" ? body.note.slice(0, 500) : null;
     if (body.paid === true) await applyStatus(db, p.id, { status: "paid", type: "marked_paid", userId: user.id, note, force: true });
     else {
-      if (p.provider && p.provider !== "transfer" && p.status === "paid") throw new HttpError(409, "Online-Zahlungen lassen sich nicht von Hand zurücksetzen – bitte erstatten.");
+      if (p.provider && p.provider !== "transfer" && p.status === "paid") throw new HttpError(409, uiText("Online-Zahlungen lassen sich nicht von Hand zurücksetzen – bitte erstatten."));
       await applyStatus(db, p.id, { status: "open", type: "marked_open", userId: user.id, note, force: true });
     }
     await audit(c, body.paid === true ? "payment.mark_paid" : "payment.mark_open", { type: "submission", id: p.submissionId, label: form.title });
@@ -537,11 +538,11 @@ export function registerPaymentRoutes(admin: Hono<Env>, d: PayDeps & { formFor: 
     const body = ((await json(c)) ?? {}) as { amountCents?: unknown };
     const left = p.amountCents - p.refundedCents;
     const amount = typeof body.amountCents === "number" && Number.isInteger(body.amountCents) ? body.amountCents : left;
-    if (!(p.status === "paid" || p.status === "partially_refunded") || amount <= 0 || amount > left) throw new HttpError(400, "Erstattung nicht möglich.");
+    if (!(p.status === "paid" || p.status === "partially_refunded") || amount <= 0 || amount > left) throw new HttpError(400, uiText("Erstattung nicht möglich."));
     if (p.provider === "stripe") {
       if (!p.providerPaymentRef) await syncWithProvider(d, p);
       const [fresh] = await db.select().from(schema.payments).where(eq(schema.payments.id, p.id));
-      if (!fresh?.providerPaymentRef) throw new HttpError(409, "Stripe-Zahlung nicht gefunden.");
+      if (!fresh?.providerPaymentRef) throw new HttpError(409, uiText("Stripe-Zahlung nicht gefunden."));
       await stripe(d, "POST", "/v1/refunds", { payment_intent: fresh.providerPaymentRef, amount }, `${p.id}:refund:${p.refundedCents + amount}`);
     } else if (p.provider === "mollie") {
       await mollie(d, "POST", `/v2/payments/${encodeURIComponent(p.providerRef!)}/refunds`, { amount: { currency: p.currency, value: (amount / 100).toFixed(2) } });

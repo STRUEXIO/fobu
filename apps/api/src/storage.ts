@@ -1,3 +1,4 @@
+import { uiText } from "./uiLanguage";
 import { createReadStream } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -15,7 +16,7 @@ export function localStorage(root: string): Storage {
   const base = resolve(root);
   const pathOf = (key: string) => {
     const p = resolve(join(base, key));
-    if (!p.startsWith(base + "/")) throw new Error("Ungültiger Speicherschlüssel");
+    if (!p.startsWith(base + "/")) throw new Error(uiText("Ungültiger Speicherschlüssel"));
     return p;
   };
   return {
@@ -43,7 +44,7 @@ export function memoryStorage(): Storage & { files: Map<string, Uint8Array> } {
     },
     stream(key, range) {
       const data = files.get(key);
-      if (!data) throw new Error("Datei fehlt");
+      if (!data) throw new Error(uiText("Datei fehlt"));
       const part = range ? data.slice(range.start, range.end + 1) : data;
       return new Blob([Buffer.from(part)]).stream() as ReadableStream;
     },

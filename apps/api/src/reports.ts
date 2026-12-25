@@ -1,3 +1,4 @@
+import { uiText, uiRegion } from "./uiLanguage";
 import { normalizeStored } from "./services";
 import { and, asc, count, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { Automations, type FormDefinition } from "@fobu/schema";
@@ -50,7 +51,7 @@ export function lastPeriod(frequency: "weekly" | "monthly", now: Date): Period {
     const from = iso(y, m, 1);
     const prevTo = addDays(from, -1);
     const [py, pm] = prevTo.split("-").map(Number) as [number, number];
-    const label = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${from}T12:00:00Z`));
+    const label = new Intl.DateTimeFormat(uiRegion(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${from}T12:00:00Z`));
     return { from, to, label, prevFrom: iso(py, pm, 1), prevTo };
   }
   const today = iso(p.y, p.m, p.d);
@@ -58,7 +59,7 @@ export function lastPeriod(frequency: "weekly" | "monthly", now: Date): Period {
   const from = addDays(thisMonday, -7);
   const to = addDays(thisMonday, -1);
   const fmt = (d: string) => d.split("-").reverse().slice(0, 2).join(".") + ".";
-  return { from, to, label: `Woche ${fmt(from)}–${fmt(to)}`, prevFrom: addDays(from, -7), prevTo: addDays(to, -7) };
+  return { from, to, label: uiText("Woche {0}–{1}", fmt(from), fmt(to)), prevFrom: addDays(from, -7), prevTo: addDays(to, -7) };
 }
 
 /** Beginn des aktuellen Berichtszeitraums – ab hier gilt ein Bericht als „schon verschickt“. */
@@ -140,20 +141,20 @@ export async function buildReport(db: Db, formId: string, period: Period) {
 /* ---------- Inhalt ---------- */
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const num = (n: number, d = 1) => n.toLocaleString("de-DE", { maximumFractionDigits: d });
+const num = (n: number, d = 1) => n.toLocaleString(uiRegion(), { maximumFractionDigits: d });
 
 /** Kernaussagen je Frage – kurz genug für eine E-Mail. */
 export function highlights(summary: FormSummary): Array<{ label: string; text: string }> {
   const out: Array<{ label: string; text: string }> = [];
   for (const f of summary.fields) {
     if (f.answered === 0) continue;
-    if (f.kind === "nps" && f.score !== null) out.push({ label: f.label, text: `NPS ${f.score > 0 ? "+" : ""}${f.score} (${f.promoters} Promotoren, ${f.detractors} Kritiker)` });
+    if (f.kind === "nps" && f.score !== null) out.push({ label: f.label, text: uiText("NPS {0}{1} ({2} Promotoren, {3} Kritiker)", f.score > 0 ? "+" : "", f.score, f.promoters, f.detractors) });
     else if (f.kind === "scale" && f.stats) out.push({ label: f.label, text: `Ø ${num(f.stats.mean)} von ${f.rows.at(-1)?.label}` });
-    else if (f.kind === "number" && f.stats) out.push({ label: f.label, text: `Ø ${num(f.stats.mean)}, Median ${num(f.stats.median)}` });
+    else if (f.kind === "number" && f.stats) out.push({ label: f.label, text: uiText("Ø {0}, Median {1}", num(f.stats.mean), num(f.stats.median)) });
     else if (f.kind === "choice") {
       const top = [...f.rows].sort((a, b) => b.count - a.count).filter((r) => r.count > 0).slice(0, 3);
       if (top.length) out.push({ label: f.label, text: top.map((r) => `${r.label} ${Math.round(r.share * 100)} %`).join(" · ") });
-    } else if (f.kind === "text" && f.topWords.length) out.push({ label: f.label, text: `häufig: ${f.topWords.slice(0, 5).map((w) => w.word).join(", ")}` });
+    } else if (f.kind === "text" && f.topWords.length) out.push({ label: f.label, text: uiText("häufig: {0}", f.topWords.slice(0, 5).map((w) => w.word).join(", ")) });
   }
   return out.slice(0, 12);
 }
@@ -162,8 +163,8 @@ export function reportMail(opts: { def: FormDefinition; summary: FormSummary; pr
   const { def, summary, prevTotal, period } = opts;
   const accent = def.theme.colors.primary;
   const diff = summary.total - prevTotal;
-  const trend = prevTotal === 0 ? (summary.total ? "neu" : "–") : `${diff >= 0 ? "+" : ""}${Math.round((diff / prevTotal) * 100)} % zum Zeitraum davor`;
-  const subject = `${period.label}: ${summary.total} ${summary.total === 1 ? "Antwort" : "Antworten"} – ${def.title}`;
+  const trend = prevTotal === 0 ? (summary.total ? "neu" : "–") : uiText("{0}{1} % zum Zeitraum davor", diff >= 0 ? "+" : "", Math.round((diff / prevTotal) * 100));
+  const subject = `${period.label}: ${summary.total} ${summary.total === 1 ? uiText("Antwort") : uiText("Antworten")} – ${def.title}`;
   const hl = highlights(summary);
   const rows = hl
     .map(
@@ -171,7 +172,7 @@ export function reportMail(opts: { def: FormDefinition; summary: FormSummary; pr
         `<tr><td style="padding:8px 0;border-top:1px solid #e5e7eb;color:#4b5563;font-size:13px;vertical-align:top;width:45%">${esc(h.label)}</td><td style="padding:8px 0 8px 12px;border-top:1px solid #e5e7eb;font-weight:600">${esc(h.text)}</td></tr>`,
     )
     .join("");
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${esc(subject)}</title></head>
+  const html = `<!doctype html><html lang="${uiRegion().slice(0, 2)}"><head><meta charset="utf-8"><title>${esc(subject)}</title></head>
 <body style="margin:0;background:#f3f4f6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#111827;font-size:15px;line-height:1.5">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border-radius:10px;overflow:hidden">
@@ -179,12 +180,12 @@ export function reportMail(opts: { def: FormDefinition; summary: FormSummary; pr
 <tr><td style="padding:28px">
 <p style="margin:0;color:#6b7280;font-size:13px">${esc(period.label)} · ${esc(def.title)}</p>
 <p style="margin:8px 0 0;font-size:40px;font-weight:700;line-height:1">${summary.total}</p>
-<p style="margin:4px 0 20px;color:#4b5563">${summary.total === 1 ? "Antwort" : "Antworten"} · ${esc(trend)}</p>
-${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : `<p style="color:#6b7280">In diesem Zeitraum kamen keine Antworten.</p>`}
-<p style="margin:24px 0 0"><a href="${esc(opts.url)}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px">Ganze Auswertung öffnen</a></p>
+<p style="margin:4px 0 20px;color:#4b5563">${summary.total === 1 ? uiText("Antwort") : uiText("Antworten")} · ${esc(trend)}</p>
+${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : `<p style="color:#6b7280">${uiText("In diesem Zeitraum kamen keine Antworten.")}</p>`}
+<p style="margin:24px 0 0"><a href="${esc(opts.url)}" style="display:inline-block;background:${accent};color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px">${uiText("Ganze Auswertung öffnen")}</a></p>
 </td></tr>
 <tr><td style="padding:0 28px 24px;color:#6b7280;font-size:12px">Automatischer Bericht von Fobu. Abbestellen: im Editor unter „Automationen → Bericht“.</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [subject, "", `${summary.total} Antworten (${trend})`, "", ...hl.map((h) => `${h.label}: ${h.text}`), "", `Auswertung: ${opts.url}`].join("\n");
+  const text = [subject, "", uiText("{0} Antworten ({1})", summary.total, trend), "", ...hl.map((h) => `${h.label}: ${h.text}`), "", uiText("Auswertung: {0}", opts.url)].join("\n");
   return { to: opts.to, subject, text, html };
 }

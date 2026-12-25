@@ -1,3 +1,4 @@
+import { uiText } from "../uiLanguage";
 import { and, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -11,7 +12,7 @@ import type { AccessContext } from "../permissions";
 /** Ordner im eigenen Arbeitsbereich laden (sonst 404). */
 export const folderFinder = (db: Db) => async (c: Context<Env>, id: string) => {
   const [f] = await db.select().from(schema.folders).where(and(eq(schema.folders.id, id), eq(schema.folders.workspaceId, c.get("user").workspaceId))).limit(1);
-  if (!f) throw new HttpError(404, "Ordner nicht gefunden");
+  if (!f) throw new HttpError(404, uiText("Ordner nicht gefunden"));
   return f;
 };
 
@@ -41,10 +42,10 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
     admin.post("/folders", async (c) => {
       const user = c.get("user");
       const body = z.object({ name: z.string().trim().min(1).max(120), parentId: z.string().max(64).nullish() }).safeParse(await json(c));
-      if (!body.success) throw new HttpError(400, "Name fehlt");
+      if (!body.success) throw new HttpError(400, uiText("Name fehlt"));
       const parentId = body.data.parentId ?? null;
       if (parentId) await folderFor(c, parentId);
-      requireLevel(folderLevel(await accessOf(c), parentId), "manage", parentId ? "diesen Ordner" : "die oberste Ebene", false);
+      requireLevel(folderLevel(await accessOf(c), parentId), "manage", parentId ? uiText("diesen Ordner") : uiText("die oberste Ebene"), false);
       const row = { id: newId(), workspaceId: user.workspaceId, parentId, name: body.data.name, createdBy: user.id };
       await db.insert(schema.folders).values(row);
       // Wer einen Ordner anlegt, verwaltet ihn.
@@ -56,17 +57,17 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
     admin.put("/folders/:fid", async (c) => {
       const f = await folderFor(c, c.req.param("fid"));
       const a = await accessOf(c);
-      requireLevel(folderLevel(a, f.id), "manage", "diesen Ordner");
+      requireLevel(folderLevel(a, f.id), "manage", uiText("diesen Ordner"));
       const body = z.object({ name: z.string().trim().min(1).max(120).optional(), parentId: z.string().max(64).nullish() }).safeParse(await json(c));
-      if (!body.success) throw new HttpError(400, "Ungültige Angaben");
+      if (!body.success) throw new HttpError(400, uiText("Ungültige Angaben"));
       const patch: { name?: string; parentId?: string | null } = {};
       if (body.data.name) patch.name = body.data.name;
       if (body.data.parentId !== undefined) {
         const target = body.data.parentId ?? null;
         if (target) await folderFor(c, target);
         // Keine Schleifen: Ziel darf nicht der Ordner selbst oder ein Unterordner sein.
-        for (let p: string | null = target; p; p = a.parentOf.get(p) ?? null) if (p === f.id) throw new HttpError(409, "Ein Ordner kann nicht in sich selbst verschoben werden.");
-        requireLevel(folderLevel(a, target), "manage", "den Zielordner");
+        for (let p: string | null = target; p; p = a.parentOf.get(p) ?? null) if (p === f.id) throw new HttpError(409, uiText("Ein Ordner kann nicht in sich selbst verschoben werden."));
+        requireLevel(folderLevel(a, target), "manage", uiText("den Zielordner"));
         patch.parentId = target;
       }
       await db.update(schema.folders).set(patch).where(eq(schema.folders.id, f.id));
@@ -77,7 +78,7 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
     /** Ordner löschen: Inhalt (Formulare, Unterordner) wandert eine Ebene nach oben. */
     admin.delete("/folders/:fid", async (c) => {
       const f = await folderFor(c, c.req.param("fid"));
-      requireLevel(folderLevel(await accessOf(c), f.id), "manage", "diesen Ordner");
+      requireLevel(folderLevel(await accessOf(c), f.id), "manage", uiText("diesen Ordner"));
       await db.transaction(async (tx) => {
         await tx.update(schema.forms).set({ folderId: f.parentId }).where(eq(schema.forms.folderId, f.id));
         await tx.update(schema.folders).set({ parentId: f.parentId }).where(eq(schema.folders.parentId, f.id));
@@ -93,7 +94,7 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
       const form = await formFor(c, "manage");
       const target = ((await json(c)) as { folderId?: string | null })?.folderId ?? null;
       if (target) await folderFor(c, target);
-      requireLevel(folderLevel(await accessOf(c), target), "edit", target ? "den Zielordner" : "die oberste Ebene", false);
+      requireLevel(folderLevel(await accessOf(c), target), "edit", target ? uiText("den Zielordner") : uiText("die oberste Ebene"), false);
       await db.update(schema.forms).set({ folderId: target }).where(eq(schema.forms.id, form.id));
       await audit(c, "form.move", { type: "form", id: form.id, label: form.title }, { folderId: target });
       return c.json({ ok: true });
@@ -105,28 +106,28 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
     const resourceCheck = async (c: Context<Env>, type: string, id: string) => {
       const a = await accessOf(c);
       if (type === "root") {
-        if (!a.isAdmin) throw new HttpError(403, "Freigaben für alle Formulare setzen nur Administratoren.");
-        return { label: "Alle Formulare", chain: [] as string[] };
+        if (!a.isAdmin) throw new HttpError(403, uiText("Freigaben für alle Formulare setzen nur Administratoren."));
+        return { label: uiText("Alle Formulare"), chain: [] as string[] };
       }
       if (type === "folder") {
         const f = await folderFor(c, id);
-        requireLevel(folderLevel(a, f.id), "manage", "diesen Ordner");
+        requireLevel(folderLevel(a, f.id), "manage", uiText("diesen Ordner"));
         const chain: string[] = [];
         for (let p = f.parentId; p; p = a.parentOf.get(p) ?? null) chain.push(p);
         return { label: f.name, chain };
       }
       if (type === "asset_folder") {
         const [f] = await db.select().from(schema.assetFolders).where(and(eq(schema.assetFolders.id, id), eq(schema.assetFolders.workspaceId, c.get("user").workspaceId))).limit(1);
-        if (!f) throw new HttpError(404, "Ordner nicht gefunden");
-        requireLevel(assetFolderLevel(a, f.id), "manage", "diesen Ordner");
+        if (!f) throw new HttpError(404, uiText("Ordner nicht gefunden"));
+        requireLevel(assetFolderLevel(a, f.id), "manage", uiText("diesen Ordner"));
         const chain: string[] = [];
         for (let p = f.parentId; p; p = a.assetParentOf.get(p) ?? null) chain.push(p);
         return { label: f.name, chain };
       }
       if (type === "recipient_list") {
         const [l] = await db.select().from(schema.recipientLists).where(and(eq(schema.recipientLists.id, id), eq(schema.recipientLists.workspaceId, c.get("user").workspaceId))).limit(1);
-        if (!l) throw new HttpError(404, "Liste nicht gefunden");
-        requireLevel(listLevel(a, l), "manage", "diese Empfängerliste");
+        if (!l) throw new HttpError(404, uiText("Liste nicht gefunden"));
+        requireLevel(listLevel(a, l), "manage", uiText("diese Empfängerliste"));
         return { label: l.name, chain: [] as string[] };
       }
       if (type === "form") {
@@ -135,7 +136,7 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
         for (let p = form.folderId; p; p = a.parentOf.get(p) ?? null) chain.push(p);
         return { label: form.title, chain };
       }
-      throw new HttpError(400, "Unbekannter Bereich");
+      throw new HttpError(400, uiText("Unbekannter Bereich"));
     };
 
     const subjectLabels = async (workspaceId: string) => {
@@ -156,7 +157,7 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
       const labels = await subjectLabels(user.workspaceId);
       const folderNames = new Map((await db.select({ id: schema.folders.id, name: schema.folders.name }).from(schema.folders).where(eq(schema.folders.workspaceId, user.workspaceId))).map((f) => [f.id, f.name]));
       const rows = await db.select().from(schema.grants).where(eq(schema.grants.workspaceId, user.workspaceId));
-      const view = (g: (typeof rows)[number], from: string | null) => ({ id: g.id, subjectType: g.subjectType, subjectId: g.subjectId, subjectLabel: labels.get(`${g.subjectType}:${g.subjectId}`) ?? "(gelöscht)", level: g.level, inheritedFrom: from });
+      const view = (g: (typeof rows)[number], from: string | null) => ({ id: g.id, subjectType: g.subjectType, subjectId: g.subjectId, subjectLabel: labels.get(`${g.subjectType}:${g.subjectId}`) ?? uiText("(gelöscht)"), level: g.level, inheritedFrom: from });
       const direct = rows.filter((g) => g.resourceType === type && g.resourceId === id).map((g) => view(g, null));
       const assetNames = new Map((await db.select({ id: schema.assetFolders.id, name: schema.assetFolders.name }).from(schema.assetFolders).where(eq(schema.assetFolders.workspaceId, user.workspaceId))).map((f) => [f.id, f.name]));
       const inherited =
@@ -165,10 +166,10 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
           : type === "recipient_list"
             ? []
             : type === "asset_folder"
-            ? rows.filter((g) => g.resourceType === "asset_folder" && chain.includes(g.resourceId)).map((g) => view(g, `Ordner „${assetNames.get(g.resourceId) ?? ""}“`))
+            ? rows.filter((g) => g.resourceType === "asset_folder" && chain.includes(g.resourceId)).map((g) => view(g, uiText("Ordner „{0}“", assetNames.get(g.resourceId) ?? "")))
             : [
-                ...rows.filter((g) => g.resourceType === "folder" && chain.includes(g.resourceId)).map((g) => view(g, `Ordner „${folderNames.get(g.resourceId) ?? ""}“`)),
-                ...rows.filter((g) => g.resourceType === "root").map((g) => view(g, "Alle Formulare")),
+                ...rows.filter((g) => g.resourceType === "folder" && chain.includes(g.resourceId)).map((g) => view(g, uiText("Ordner „{0}“", folderNames.get(g.resourceId) ?? ""))),
+                ...rows.filter((g) => g.resourceType === "root").map((g) => view(g, uiText("Alle Formulare"))),
               ];
       return c.json({ direct, inherited });
     });
@@ -178,12 +179,12 @@ export function registerAccessRoutes(admin: Hono<Env>, ctx: RouteCtx & { accessO
       const body = z
         .object({ type: z.enum(["root", "folder", "form", "asset_folder", "recipient_list"]), id: z.string().max(64).optional(), subjectType: z.enum(["user", "group"]), subjectId: z.string().max(64), level: z.enum(LEVELS).nullable() })
         .safeParse(await json(c));
-      if (!body.success) throw new HttpError(400, "Ungültige Freigabe");
+      if (!body.success) throw new HttpError(400, uiText("Ungültige Freigabe"));
       const d = body.data;
       const resourceId = d.type === "root" ? user.workspaceId : (d.id ?? "");
       const { label } = await resourceCheck(c, d.type, resourceId);
       const labels = await subjectLabels(user.workspaceId);
-      if (!labels.has(`${d.subjectType}:${d.subjectId}`)) throw new HttpError(404, "Person oder Gruppe nicht gefunden");
+      if (!labels.has(`${d.subjectType}:${d.subjectId}`)) throw new HttpError(404, uiText("Person oder Gruppe nicht gefunden"));
       const match = and(eq(schema.grants.resourceType, d.type), eq(schema.grants.resourceId, resourceId), eq(schema.grants.subjectType, d.subjectType), eq(schema.grants.subjectId, d.subjectId));
       if (d.level === null) await db.delete(schema.grants).where(match);
       else
